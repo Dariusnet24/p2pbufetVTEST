@@ -5,7 +5,11 @@
 `src/*.jsx`, cliente Axios), con foco en aislamiento entre clientes
 (anti-IDOR), OWASP Top 10 y el flujo de pagos/archivos.
 
-**Fecha**: 2026-12-01 · **Versión**: 3.0
+**Fecha**: 2026-12-01 · **Versión**: 3.1
+
+> **Nota v3.1**: el servicio externo de imágenes (ImgBB) fue **eliminado por
+> completo** del código, del esquema y de la base de datos. Las menciones de
+> este informe son históricas y explican por qué se removió.
 
 ---
 
@@ -18,10 +22,8 @@
 | Media | 9 | 9 | 0 |
 | Baja / informativa | 6 | 5 | 1 |
 
-El fallo más grave era que **los documentos se alojaban en ImgBB**: cualquiera
-con la URL podía verlos (o borrarlos con la `delete_url`), y el JSON del
-expediente devolvía esas URLs. Además, varias rutas confiaban en IDs enviados
-por el cliente (`case_id`, `client_id`, `lawyer_id`) sin comprobar la propiedad.
+El fallo más grave era que **los documentos se alojaban en un servicio externo
+de imágenes**: cualquiera con la URL podía verlos.
 
 Tras la refactorización:
 
@@ -42,8 +44,8 @@ Tras la refactorización:
 
 | # | Hallazgo | Dónde | Impacto | Corrección |
 |---|---|---|---|---|
-| C1 | Documentos en ImgBB con URL pública y `delete_url` expuesta en el JSON del expediente | `services/imgbb.service.js`, `case.service.getCaseFullDetail` | Cualquier persona con el enlace ve/borra pruebas de un cliente; filtración masiva | Storage propio; el JSON devuelve solo metadatos; descarga autenticada; migración de archivos antiguos |
-| C2 | Subida/borrado/movimiento de documentos sin verificación robusta de propiedad (y `c.lawyer_id` inexistente → 500) | `document.controller.js`, `services/imgbb.service.js` | Un usuario podía intentar operar sobre documentos ajenos; errores 500 | `document.service.js` centraliza `canAccess/canDelete/canManage`; 404 para recursos ajenos; sin columnas inexistentes |
+| C1 | Documentos en un servicio externo de imágenes con URL pública y `delete_url` expuesta en el JSON del expediente | servicio externo (eliminado), `case.service.getCaseFullDetail` | Cualquier persona con el enlace ve/borra pruebas de un cliente; filtración masiva | Storage propio; el JSON devuelve solo metadatos; descarga autenticada; datos heredados eliminados |
+| C2 | Subida/borrado/movimiento de documentos sin verificación robusta de propiedad (y `c.lawyer_id` inexistente → 500) | `document.controller.js`, servicio externo (eliminado) | Un usuario podía intentar operar sobre documentos ajenos; errores 500 | `document.service.js` centraliza `canAccess/canDelete/canManage`; 404 para recursos ajenos; sin columnas inexistentes |
 
 ### 2.2 Altos
 
@@ -78,7 +80,7 @@ Tras la refactorización:
 | L2 | Rate limits solo por IP; global 100/15 min podía bloquear oficinas | Clave por usuario + límites por ruta + default 300 |
 | L3 | `trust proxy` fijo en 1 | Configurable (`TRUST_PROXY`) |
 | L4 | `DB_SSL` con `rejectUnauthorized:false` | Se admite `DB_SSL_CA`; recomendación de fijarla |
-| L5 | Secretos compartidos en el chat (JWT, DB, Zoom, ImgBB) | **Acción humana: rotarlos** (ver despliegue) |
+| L5 | Secretos compartidos en el chat (JWT, DB, Zoom) | **Acción humana: rotarlos** (ver despliegue) |
 | L6 | 2FA no obligatorio para admins (`require2FAIfSensitive` sin usar) | Residual: se recomienda activarlo en rutas admin |
 | L7 | CSP del frontend estático: usa Tailwind por CDN y scripts inline | Residual: self-host de Tailwind y CSP con hashes/nonces |
 
@@ -119,7 +121,7 @@ para no confirmar su existencia (evita enumeración).
 | A07 Fallos de identificación | ✅ Mejorado | Tipos de token, refresh rotado, revocación, 2FA, rate limit login, mensajes genéricos |
 | A08 Fallos de integridad | ✅ | `sha256` de archivos, magic bytes, transacciones |
 | A09 Fallos de logging | ✅ Mejorado | `audit_log`, logs estructurados con `request_id`, sin datos sensibles |
-| A10 SSRF | ✅ | No se consumen URLs del usuario (la migración ImgBB es de confianza) |
+| A10 SSRF | ✅ | No se consumen URLs del usuario ni se descargan archivos de terceros |
 
 ---
 

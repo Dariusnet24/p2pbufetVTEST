@@ -1,5 +1,10 @@
 # 🚀 Despliegue y migración (orden exacto)
 
+> **Estado actual (2026-12-03)**: la base de datos ya fue migrada a **Railway
+> MySQL 8.4** y el backend usa la red privada (`mysql.railway.internal`).
+> La base de Hostinger queda solo como respaldo temporal. Los pasos de
+> migración desde Hostinger que aparecen abajo son referencia/rollback.
+
 Checklist para pasar la versión actual a la **v3.0** sin perder datos ni dejar
 la aplicación a medias.
 
@@ -18,7 +23,6 @@ Los siguientes valores se compartieron en el chat y deben considerarse
 | `APP_ENCRYPTION_KEY` | Si cambias la clave, los settings cifrados existentes no se podrán descifrar. Rótala solo si no hay settings cifrados o vuelve a guardarlos |
 | `MEDIA_URL_SECRET` | Nuevo (32+ caracteres) |
 | `ZOOM_CLIENT_SECRET` | Regenéralo en Zoom Marketplace |
-| `IMGBB_API_KEY` | **Elimínala** de Railway después de migrar; revócala en ImgBB |
 
 Genera secretos con:
 
@@ -64,8 +68,7 @@ COOKIE_SAMESITE=none
 RATE_LIMIT_MAX=300
 ```
 
-3. **Elimina** `IMGBB_API_KEY`, `IMGBB_UPLOAD_URL`, `IMGBB_EXPIRATION` (ya no se
-   usan). No borres `APP_ENCRYPTION_KEY` si tienes settings cifrados.
+3. No borres `APP_ENCRYPTION_KEY` si tienes settings cifrados.
 4. `JWT_SECRET` y `REFRESH_TOKEN_SECRET`: nuevos y distintos.
 5. `FRONTEND_URL`: usa el dominio público principal
    (`https://www.gdlegalcorp.com`) para que los enlaces de activación apunten
@@ -104,7 +107,8 @@ La migración crea/actualiza:
   `avatar_storage_key`, `payment_settings`, `token_version`,
   `activation_token`, `activation_expires_at`, `password_set_at`.
 - `documents`: `storage_driver`, `storage_key` (único), `sha256`,
-  `file_size_bytes`; `imgbb_url` pasa a nullable.
+  `file_size_bytes`; se eliminan los documentos sin archivo local y las
+  columnas heredadas del almacenamiento externo.
 - `payment_orders`: ENUM con `CANCELADO`; índices de `reference` y
   `proof_document_id`.
 - `app_settings.payments` si no existe.
@@ -136,21 +140,14 @@ Si `storage` sale `down`, revisa `STORAGE_DIR` y el montaje del volumen.
 
 ---
 
-## 5. Migrar archivos antiguos de ImgBB
+## 5. Limpieza de datos heredados
 
-Con el backend ya desplegado y `STORAGE_DIR` funcionando:
+La migración `npm run db:migrate` elimina automáticamente los documentos que no
+tienen archivo en el almacenamiento propio y las columnas del servicio externo
+de imágenes. No hay ningún script de importación externa.
 
-```bash
-cd backend
-npm run migrate:imgbb -- --dry-run   # inspección
-npm run migrate:imgbb                # migración real
-```
-
-Después:
-
-- Comprueba que una imagen antigua se descarga desde el expediente.
-- Confirma que `imgbb_url` quedó `NULL` para los migrados.
-- Revoca la API key de ImgBB y bórrala de Railway.
+Si necesitas conservar un documento antiguo, descárgalo antes de migrar y
+vuélvelo a subir por la bóveda nueva.
 
 ---
 
@@ -202,9 +199,7 @@ Si algo falla, revisa `request_id` en la respuesta y búscalo en los logs.
 
 ## 8. Post-despliegue
 
-- [ ] `IMGBB_*` eliminado de Railway.
 - [ ] Volumen adjunto y con backup programado.
-- [ ] `npm run migrate:imgbb` sin pendientes.
 - [ ] Todos los usuarios re-logueados (cambio de `JWT_SECRET`/issuer).
 - [ ] 2FA activado para admin y abogados (recomendado).
 - [ ] SMTP configurado si se quieren notificaciones.
@@ -218,9 +213,8 @@ Si algo falla, revisa `request_id` en la respuesta y búscalo en los logs.
 1. Restaura el código anterior (backup zip o commit previo) y redespliega.
 2. La migración **no elimina** columnas ni datos: la versión anterior sigue
    funcionando con las columnas extra.
-3. Si migraste archivos de ImgBB, los originales siguen en ImgBB hasta que el
-   script los borre; las URLs se pusieron a `NULL`, así que para revertir la
-   vista antigua necesitarías restaurar el dump de BD.
+3. Los documentos que no estén en el volumen/bucket no son recuperables desde
+   la base de datos; restaura el volumen desde el backup si hiciera falta.
 4. Restaura el volumen desde el backup si hiciera falta.
 
 ---

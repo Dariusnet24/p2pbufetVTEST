@@ -1,14 +1,14 @@
 # 📦 Guía: almacenamiento de archivos en Railway
 
-Esta guía explica cómo dejar de usar **ImgBB** y guardar los documentos de los
-clientes (PDFs, imágenes, comprobantes, avatares) dentro de Railway, de forma
-**privada, persistente y escalable**.
+Esta guía explica cómo se guardan los documentos de los clientes (PDFs,
+imágenes, comprobantes, avatares) dentro de Railway, de forma **privada,
+persistente y escalable**, sin servicios externos de imágenes.
 
 ---
 
-## 1. Por qué se elimina ImgBB
+## 1. Por qué no se usa almacenamiento externo
 
-ImgBB es un servicio de **imágenes públicas**. Para un bufete legal implica:
+Un servicio público de imágenes implica:
 
 | Problema | Impacto |
 |---|---|
@@ -185,7 +185,6 @@ Columnas nuevas en `documents` (migración `npm run db:migrate`):
 | `storage_key` | Clave opaca (única) |
 | `sha256` | Huella del contenido (integridad) |
 | `file_size_bytes` | Tamaño exacto |
-| `imgbb_url` | Solo legado; pasa a `NULL` al migrar |
 
 ### 4.4 Subida
 
@@ -259,45 +258,19 @@ Esto permite usar `<img src>` sin exponer el archivo de forma permanente.
 
 ---
 
-## 6. Migrar los archivos que ya están en ImgBB
+## 6. Limpieza de datos heredados
 
-La migración es **idempotente** y no borra nada hasta confirmar la copia.
+La migración `npm run db:migrate`:
 
-```bash
-cd backend
+1. Elimina los documentos antiguos que no tienen archivo en el almacenamiento
+   propio (`storage_key IS NULL`).
+2. Elimina las columnas heredadas del servicio externo de imágenes.
+3. Deja la tabla `documents` solo con los archivos locales/S3.
 
-# 1) Ver qué se migraría (sin escribir)
-npm run migrate:imgbb -- --dry-run
-
-# 2) Migrar (documentos + avatares)
-npm run migrate:imgbb
-
-# 3) Limitar el lote si hay muchos
-npm run migrate:imgbb -- --limit=25
-```
-
-El script:
-
-1. Descarga cada imagen desde `imgbb_url`.
-2. Verifica que sea una imagen/PDF real.
-3. La guarda en el storage propio.
-4. Actualiza `storage_driver`, `storage_key`, `sha256`, `file_size_bytes`.
-5. Pone a `NULL` las columnas de ImgBB (deja de ser pública).
-6. Intenta borrarla de ImgBB (best-effort).
-
-Los documentos históricos que no se hayan migrado responden `410 Gone` con un
-mensaje que indica ejecutar el script.
-
-> Un archivo subido **antes** de desplegar la v3 se guardó en ImgBB, no en
-> Railway: su fila tiene `imgbb_url` y `storage_key = NULL`. Que ayer se viera
-> no significa que estuviera en el volumen; se veía con la URL pública de
-> ImgBB desde el frontend antiguo. La descarga autenticada nueva (`/documents/:id/download`)
-> rechaza esos registros con `410` hasta migrarlos. Si son imágenes de prueba y
-> no las necesitas, puedes borrar esos documentos (`DELETE /api/documents/:id`
-> con un usuario autorizado) en lugar de migrarlos.
-
-> ImgBB nunca almacenó PDFs: si un PDF “se subió” antes, en realidad falló.
-> Los clientes deben volver a subirlo (la nueva bóveda ya acepta PDF).
+No hay ningún script de importación desde servicios externos: el
+almacenamiento es exclusivamente el volumen de Railway o el bucket S3.
+Los documentos que no existan en ese almacenamiento se consideran no
+disponibles y deben volver a subirse.
 
 ---
 
@@ -347,7 +320,7 @@ proveedor. Si usas Tigris, puedes replicar el bucket a otra región.
 |---|---|---|
 | `EACCES` al guardar | El volumen no está montado en esa ruta o permisos | Verifica `df -h`, usa `/data/uploads`, revisa permisos del montaje |
 | Los archivos desaparecen tras deploy | `STORAGE_DIR` fuera del volumen o volumen no adjunto | Corrige `STORAGE_DIR` y redespliega |
-| `410 Gone` al abrir documento | Documento histórico en ImgBB | `npm run migrate:imgbb` |
+| `404` al abrir documento | El documento no tiene archivo en el almacenamiento | Vuelve a subirlo; verifica `storage_key` |
 | `413` al subir | Supera `MAX_UPLOAD_MB` | Reduce el archivo o sube el límite |
 | `415` | MIME/firma no permitida o archivo disfrazado | Usa JPG/PNG/WEBP/GIF/PDF reales |
 | `503` en `/health/ready` | Storage no escribible o BD caída | Revisa logs del backend y el montaje |
@@ -361,9 +334,7 @@ proveedor. Si usas Tigris, puedes replicar el bucket a otra región.
 - [ ] `STORAGE_DRIVER=local`, `STORAGE_DIR=/data/uploads`.
 - [ ] `MAX_UPLOAD_MB=10`, `MEDIA_URL_SECRET` definido.
 - [ ] `npm run db:migrate` ejecutado sin errores.
-- [ ] `npm run migrate:imgbb` ejecutado (0 pendientes).
 - [ ] Subida de PDF y de imagen funciona.
 - [ ] Descarga funciona solo con el usuario dueño; otro cliente recibe 404.
 - [ ] Comprobante de pago queda vinculado a la orden y al caso.
 - [ ] Tras un redeploy, el documento sigue descargándose.
-- [ ] `IMGBB_API_KEY` eliminada de Railway.

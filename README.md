@@ -3,16 +3,17 @@
 Backend Node.js/Express + MySQL y frontend estático (HTML/JS + React opcional),
 desplegado en **Railway**.
 
-> **v3.0 (refactor de seguridad y almacenamiento)**:
-> los documentos de los clientes ya **no se suben a ImgBB**. Se guardan en un
-> **volumen persistente de Railway** (o en un bucket S3-compatible), con
-> descarga autenticada y verificación de propiedad en **cada** request.
+> **v3.1 (sin almacenamiento externo)**:
+> los documentos de los clientes se guardan en un **volumen persistente de
+> Railway** (o en un bucket S3-compatible), con descarga autenticada y
+> verificación de propiedad en **cada** request. No se usa ningún servicio
+> externo de imágenes.
 
 ## Stack
 
 | Capa | Tecnología |
 |---|---|
-| API | Node.js 20 + Express 4 + MySQL 8 (`mysql2`) |
+| API | Node.js 20 + Express 4 + MySQL 8.4 (Railway, red privada) |
 | Frontend | HTML/JS estático (Vite para el build) + React opcional |
 | Almacenamiento | Disco persistente de Railway (`STORAGE_DRIVER=local`) o S3 (`s3`) |
 | Autenticación | JWT de acceso (8 h) + refresh en cookie HttpOnly + TOTP 2FA |
@@ -37,7 +38,7 @@ backend/
   controllers/       auth, cases, documents, payments, users, admin, appointments, zoom
   middlewares/       auth, cors, rbac, caseAccess, upload, rateLimiter, errorHandler, auditLog
   services/          auth, user, case, document, payment, storage/, settings, pdf, zoom
-  scripts/           migrate.js, migrate-imgbb.js, smoke.js, check-syntax.js
+  scripts/           migrate.js, smoke.js, check-syntax.js
   test/              pruebas unitarias (node:test)
   migrations/        SQL de referencia
 frontend/
@@ -77,7 +78,6 @@ configuración adicional. El login del backend espera el frontend en
 | `npm run check` | Verifica sintaxis de todos los JS |
 | `npm run db:migrate` | Migración idempotente de BD |
 | `npm run db:migrate:dry` | Muestra el SQL sin aplicar |
-| `npm run migrate:imgbb` | Mueve archivos antiguos de ImgBB al storage propio |
 
 ## Seguridad en una línea
 
@@ -97,6 +97,6 @@ configuración adicional. El login del backend espera el frontend en
 ## Aviso importante sobre los secretos
 
 Las credenciales que se compartieron en el chat (contraseña de MySQL, `JWT_SECRET`,
-`REFRESH_TOKEN_SECRET`, claves de Zoom e ImgBB) deben considerarse **comprometidas**.
+`REFRESH_TOKEN_SECRET`, claves de Zoom) deben considerarse **comprometidas**.
 Rótalas antes de desplegar. Ver la sección 0 de
 [DESPLIEGUE-Y-MIGRACION](docs/DESPLIEGUE-Y-MIGRACION.md).

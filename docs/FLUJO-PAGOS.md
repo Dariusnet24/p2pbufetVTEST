@@ -57,7 +57,8 @@ desconocidos se rechazan sin lanzar excepciones.
 
 - No había endpoint para adjuntar el comprobante.
 - `payment_orders.proof_document_id` nunca se llenaba.
-- ImgBB **no acepta PDFs**, por lo que cualquier comprobante PDF fallaba.
+- El servicio externo de imágenes no aceptaba PDFs, por lo que cualquier
+  comprobante PDF fallaba.
 
 **Corrección**: `POST /api/payments/:id/report` acepta `multipart/form-data` con
 `reference`, `paid_at`, `binance_pay_id` (opcional) y `proof` (imagen o PDF).
