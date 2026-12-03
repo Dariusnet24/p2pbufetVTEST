@@ -10,11 +10,11 @@ build/
 .env.local
 .env.*.local
 
-# Almacenamiento local / logs
-backend/storage/
-backend/logs/
-storage/
-logs/
+# Almacenamiento local / logs (solo carpetas de datos, NO el código)
+/backend/storage/
+/backend/logs/
+/storage/
+/logs/
 
 # Backups y temporales
 backup-*.zip
