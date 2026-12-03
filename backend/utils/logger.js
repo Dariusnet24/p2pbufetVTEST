@@ -1,29 +1,39 @@
 // backend/utils/logger.js
+const path = require('path');
 const winston = require('winston');
 require('winston-daily-rotate-file');
-const axios = require('axios');
+
+const isProduction = process.env.NODE_ENV === 'production';
+
+const consoleFormat = isProduction
+  ? winston.format.json()
+  : winston.format.combine(
+      winston.format.colorize(),
+      winston.format.printf((info) => {
+        const { level, message, timestamp, stack, ...meta } = info;
+        const text = typeof message === 'string' ? message : JSON.stringify(message);
+        const extra = Object.keys(meta).length ? ` ${JSON.stringify(meta)}` : '';
+        return `${timestamp || ''} ${level}: ${text}${extra}${stack ? `\n${stack}` : ''}`;
+      })
+    );
 
 const transports = [
-  new winston.transports.Console({
-    format: process.env.NODE_ENV === 'production'
-      ? winston.format.json()
-      : winston.format.combine(
-          winston.format.colorize(),
-          winston.format.simple()
-        )
-  }),
-  new winston.transports.DailyRotateFile({
-    dirname: 'logs',
-    filename: 'app-%DATE%.log',
-    datePattern: 'YYYY-MM-DD',
-    maxFiles: '30d',
-    maxSize: '20m'
-  })
+  new winston.transports.Console({ format: consoleFormat })
 ];
 
-// Envío opcional a logging externo (Better Stack / Logtail)
-const externalUrl = process.env.LOG_EXTERNAL_URL;
-const externalToken = process.env.LOG_EXTERNAL_TOKEN;
+// Archivo rotativo opcional (en Railway los logs ya son persistentes;
+// habilitarlo consume espacio del volumen).
+if (String(process.env.LOG_TO_FILE || 'false') === 'true') {
+  transports.push(
+    new winston.transports.DailyRotateFile({
+      dirname: process.env.LOG_DIR || path.join(process.cwd(), 'logs'),
+      filename: 'app-%DATE%.log',
+      datePattern: 'YYYY-MM-DD',
+      maxFiles: '14d',
+      maxSize: '20m'
+    })
+  );
+}
 
 const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || 'info',
@@ -32,16 +42,8 @@ const logger = winston.createLogger({
     winston.format.errors({ stack: true }),
     winston.format.json()
   ),
-  transports
+  transports,
+  exitOnError: false
 });
-
-if (externalUrl && externalToken) {
-  logger.on('data', (log) => {
-    axios.post(externalUrl, log, {
-      headers: { Authorization: `Bearer ${externalToken}` },
-      timeout: 3000
-    }).catch(() => { /* no romper si falla el logger remoto */ });
-  });
-}
 
 module.exports = logger;

@@ -1,4 +1,9 @@
 -- ================================================================
+-- ⚠️  ARCHIVO HISTÓRICO (v2 → v3)
+-- Ya NO es necesario y puede fallar si las columnas ya existen.
+-- Usa la migración idempotente:
+--     cd backend && npm run db:migrate
+-- ================================================================
 -- MIGRACIÓN v2 → v3
 -- Ejecuta DESPUÉS de schema.sql
 -- Conserva datos existentes y agrega las nuevas estructuras

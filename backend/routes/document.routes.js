@@ -1,11 +1,30 @@
 // backend/routes/document.routes.js
 const router = require('express').Router();
-const upload = require('../middlewares/upload');
-const { uploadLimiter } = require('../middlewares/rateLimiter');
 const { auth } = require('../middlewares/auth');
+const { uploadDocument } = require('../middlewares/upload');
+const { uploadLimiter, downloadLimiter } = require('../middlewares/rateLimiter');
+const { assertCaseAccessFromBody } = require('../middlewares/caseAccess');
 const ctrl = require('../controllers/document.controller');
 
-router.post('/upload', auth, uploadLimiter, upload.single('file'), ctrl.upload);
+// Subida: el archivo se vincula a un expediente y se valida la propiedad.
+router.post(
+  '/upload',
+  auth,
+  uploadLimiter,
+  uploadDocument,
+  assertCaseAccessFromBody,
+  ctrl.upload
+);
+
+// Listado por expediente (con control de acceso dentro del servicio)
+router.get('/case/:caseId', auth, ctrl.listByCase);
+
+// Descarga autenticada (anti-IDOR) y metadatos
+router.get('/:id/download', auth, downloadLimiter, ctrl.download);
+router.get('/:id', auth, ctrl.metadata);
+
+// Clasificación y borrado
+router.put('/:id/move', auth, ctrl.move);
 router.delete('/:id', auth, ctrl.remove);
-router.put('/:id/move', auth, ctrl.moveDocument); // 🔥 Nueva ruta
+
 module.exports = router;

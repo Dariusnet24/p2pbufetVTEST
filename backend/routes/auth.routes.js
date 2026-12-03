@@ -1,17 +1,29 @@
 // backend/routes/auth.routes.js
 const router = require('express').Router();
 const { auth } = require('../middlewares/auth');
-const { loginLimiter } = require('../middlewares/rateLimiter');
+const {
+  loginLimiter,
+  refreshLimiter,
+  activationLimiter
+} = require('../middlewares/rateLimiter');
+const { uploadProof } = require('../middlewares/upload');
 const ctrl = require('../controllers/auth.controller');
 
-// Públicas
+// Sesión
 router.post('/login', loginLimiter, ctrl.loginValidators, ctrl.login);
+router.post('/refresh', refreshLimiter, ctrl.refresh);
+router.post('/logout', ctrl.logout);
 
-// Activación de cuenta (públicas, usan token)
-router.get('/activate/:token', ctrl.verifyActivationToken);
-router.post('/activate', ctrl.activateAccount);
-router.get('/activation-payment/:token', ctrl.getPendingPayment);
-router.post('/report-activation-payment', ctrl.reportActivationPayment);
+// Activación de cuenta (públicas, autenticadas por token de un solo uso)
+router.get('/activate/:token', activationLimiter, ctrl.verifyActivationToken);
+router.post('/activate', activationLimiter, ctrl.activateAccount);
+router.get('/activation-payment/:token', activationLimiter, ctrl.getPendingPayment);
+router.post(
+  '/report-activation-payment',
+  activationLimiter,
+  uploadProof,
+  ctrl.reportActivationPayment
+);
 
 // Autenticadas
 router.get('/me', auth, ctrl.me);

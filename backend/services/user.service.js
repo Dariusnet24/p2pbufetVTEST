@@ -1,172 +1,198 @@
 // backend/services/user.service.js
+// Perfil de usuario + avatar almacenado en el storage propio (sin ImgBB).
+
 const { pool } = require('../config/db');
-const { imgbbClient, IMGBB_API_KEY } = require('../config/imgbb');
-const FormData = require('form-data');
+const storage = require('./storage');
+const authSvc = require('./auth.service');
+const { signMediaUrl } = require('../utils/signedUrl');
+const { cleanText } = require('../utils/sanitize');
+const { toMysqlDate } = require('../utils/datetime');
 const logger = require('../utils/logger');
 
-/**
- * Obtiene el perfil completo de un usuario.
- */
-async function getProfile(userId) {
-  const [rows] = await pool.execute(
-    `SELECT id, email, full_name, phone, document_id, birth_date,
-            avatar_url, role, is_active, totp_enabled, created_at,
-            last_login_at
-       FROM users WHERE id = ? LIMIT 1`,
-    [userId]
-  );
-  if (!rows.length) {
-    throw Object.assign(new Error('Usuario no encontrado'), { status: 404 });
-  }
-  return rows[0];
+const PUBLIC_FIELDS = [
+  'id', 'email', 'full_name', 'phone', 'document_id', 'birth_date',
+  'role', 'is_active', 'totp_enabled', 'created_at', 'last_login_at'
+];
+
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
 }
 
 /**
- * Actualiza el perfil (campos permitidos).
+ * Convierte una fila de users en objeto seguro para el frontend.
+ * No expone hash, secretos TOTP ni claves de almacenamiento.
  */
-async function updateProfile(userId, { full_name, phone, document_id, birth_date }) {
+function serializeUser(row) {
+  if (!row) return null;
+
+  const out = {};
+  for (const field of PUBLIC_FIELDS) out[field] = row[field];
+
+  if (row.avatar_storage_key) {
+    // URL firmada y caducable; el archivo no es público.
+    out.avatar_url = signMediaUrl('avatar', row.id).url;
+  } else {
+    // Compatibilidad con avatares antiguos alojados en ImgBB.
+    out.avatar_url = row.avatar_url || null;
+  }
+
+  return out;
+}
+
+async function getProfile(userId) {
+  const [rows] = await pool.execute(
+    `SELECT * FROM users WHERE id = ? LIMIT 1`,
+    [userId]
+  );
+  if (!rows.length) throw httpError(404, 'Usuario no encontrado');
+  return serializeUser(rows[0]);
+}
+
+/**
+ * Actualiza el perfil con campos permitidos y validados.
+ */
+async function updateProfile(userId, payload = {}) {
   const updates = [];
   const params = [];
 
-  if (full_name !== undefined) {
-    if (full_name.length < 3 || full_name.length > 150) {
-      throw Object.assign(new Error('Nombre inválido'), { status: 400 });
-    }
+  if (payload.full_name !== undefined) {
+    const fullName = cleanText(payload.full_name, 150);
+    if (fullName.length < 3) throw httpError(400, 'Nombre inválido');
     updates.push('full_name = ?');
-    params.push(full_name.trim());
-  }
-  if (phone !== undefined) {
-    updates.push('phone = ?');
-    params.push(phone ? phone.trim() : null);
-  }
-  if (document_id !== undefined) {
-    updates.push('document_id = ?');
-    params.push(document_id ? document_id.trim() : null);
-  }
-  if (birth_date !== undefined) {
-    updates.push('birth_date = ?');
-    params.push(birth_date || null);
+    params.push(fullName);
   }
 
-  if (!updates.length) {
-    throw Object.assign(new Error('Nada que actualizar'), { status: 400 });
+  if (payload.phone !== undefined) {
+    const phone = cleanText(payload.phone, 30).replace(/[^\d+\s()-]/g, '');
+    if (phone && !/^\+?[\d\s()-]{7,25}$/.test(phone)) {
+      throw httpError(400, 'Teléfono inválido');
+    }
+    updates.push('phone = ?');
+    params.push(phone || null);
   }
+
+  if (payload.document_id !== undefined) {
+    const doc = cleanText(payload.document_id, 40).replace(/[^\w-]/g, '');
+    if (doc && !/^[VEJPGvejpg]-?\d{6,9}$/.test(doc)) {
+      throw httpError(400, 'Cédula/RIF inválido');
+    }
+    updates.push('document_id = ?');
+    params.push(doc || null);
+  }
+
+  if (payload.birth_date !== undefined) {
+    updates.push('birth_date = ?');
+    params.push(toMysqlDate(payload.birth_date));
+  }
+
+  if (!updates.length) throw httpError(400, 'Nada que actualizar');
 
   params.push(userId);
-  await pool.execute(
-    `UPDATE users SET ${updates.join(', ')} WHERE id = ?`,
-    params
-  );
+  await pool.execute(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, params);
 
   return getProfile(userId);
 }
 
 /**
- * Sube una foto de perfil a ImgBB y la guarda en el usuario.
+ * Reemplaza el avatar. Solo imágenes raster (sin SVG).
  */
-async function updateAvatar(userId, buffer, mimeType, originalName) {
-  if (!IMGBB_API_KEY) {
-    throw Object.assign(new Error('Servicio de imágenes no configurado'),
-      { status: 503 });
-  }
-
+async function updateAvatar(userId, buffer, mimeType) {
   const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
   if (!ALLOWED.includes(mimeType)) {
-    throw Object.assign(new Error('Formato no permitido'), { status: 415 });
+    throw Object.assign(new Error('Formato no permitido (JPG, PNG o WEBP)'), {
+      status: 415
+    });
   }
-  if (buffer.length > 5 * 1024 * 1024) {
+  if (!buffer || buffer.length > 5 * 1024 * 1024) {
     throw Object.assign(new Error('La imagen supera 5MB'), { status: 413 });
   }
 
-  // Obtener avatar actual para borrarlo después
   const [current] = await pool.execute(
-    `SELECT avatar_delete_url FROM users WHERE id = ?`, [userId]
-  );
-
-  const form = new FormData();
-  form.append('key', IMGBB_API_KEY);
-  form.append('image', buffer.toString('base64'));
-  form.append('name', `avatar_${userId}_${Date.now()}`);
-
-  const resp = await imgbbClient.post('', form, {
-    headers: form.getHeaders()
-  });
-
-  if (!resp.data?.success) {
-    throw Object.assign(new Error('Error subiendo avatar'),
-      { status: 502 });
-  }
-
-  const data = resp.data.data;
-
-  await pool.execute(
-    `UPDATE users
-        SET avatar_url = ?, avatar_delete_url = ?
-      WHERE id = ?`,
-    [data.url, data.delete_url, userId]
-  );
-
-  // Borrar el avatar anterior en ImgBB (best-effort)
-  if (current[0]?.avatar_delete_url) {
-    imgbbClient.get(current[0].avatar_delete_url).catch(() => {});
-  }
-
-  return { avatar_url: data.url, thumb_url: data.thumb?.url || data.url };
-}
-
-/**
- * Elimina el avatar actual.
- */
-async function deleteAvatar(userId) {
-  const [rows] = await pool.execute(
-    `SELECT avatar_delete_url FROM users WHERE id = ?`, [userId]
-  );
-  if (rows[0]?.avatar_delete_url) {
-    imgbbClient.get(rows[0].avatar_delete_url).catch(() => {});
-  }
-  await pool.execute(
-    `UPDATE users SET avatar_url = NULL, avatar_delete_url = NULL WHERE id = ?`,
+    `SELECT avatar_storage_key FROM users WHERE id = ?`,
     [userId]
   );
+
+  const saved = await storage.save({ buffer, mimeType, kind: 'avatars' });
+
+  try {
+    await pool.execute(
+      `UPDATE users SET avatar_storage_key = ?, avatar_url = NULL WHERE id = ?`,
+      [saved.key, userId]
+    );
+  } catch (err) {
+    await storage.remove(saved.key);
+    throw err;
+  }
+
+  if (current[0]?.avatar_storage_key) {
+    await storage.remove(current[0].avatar_storage_key);
+  }
+
+  logger.info({ userId }, 'Avatar actualizado');
+
+  return {
+    avatar_url: signMediaUrl('avatar', userId).url,
+    thumb_url: signMediaUrl('avatar', userId).url
+  };
+}
+
+async function deleteAvatar(userId) {
+  const [rows] = await pool.execute(
+    `SELECT avatar_storage_key FROM users WHERE id = ?`,
+    [userId]
+  );
+
+  await pool.execute(
+    `UPDATE users SET avatar_storage_key = NULL, avatar_url = NULL WHERE id = ?`,
+    [userId]
+  );
+
+  if (rows[0]?.avatar_storage_key) {
+    await storage.remove(rows[0].avatar_storage_key);
+  }
+
   return { deleted: true };
 }
 
-/**
- * Cambia la contraseña del usuario.
- */
 async function changePassword(userId, { currentPassword, newPassword }) {
   const bcrypt = require('bcrypt');
 
   if (!currentPassword || !newPassword) {
-    throw Object.assign(new Error('Contraseñas requeridas'), { status: 400 });
+    throw httpError(400, 'Contraseñas requeridas');
   }
-  if (newPassword.length < 10) {
-    throw Object.assign(new Error('La nueva contraseña debe tener al menos 10 caracteres'),
-      { status: 400 });
+  if (newPassword.length < 10 || newPassword.length > 200) {
+    throw httpError(400, 'La nueva contraseña debe tener al menos 10 caracteres');
   }
 
   const [rows] = await pool.execute(
     `SELECT password_hash FROM users WHERE id = ?`, [userId]
   );
-  if (!rows.length) {
-    throw Object.assign(new Error('Usuario no encontrado'), { status: 404 });
-  }
+  if (!rows.length) throw httpError(404, 'Usuario no encontrado');
 
   const ok = await bcrypt.compare(currentPassword, rows[0].password_hash);
-  if (!ok) {
-    throw Object.assign(new Error('Contraseña actual incorrecta'), { status: 401 });
-  }
+  if (!ok) throw httpError(401, 'Contraseña actual incorrecta');
 
-  const newHash = await bcrypt.hash(newPassword, 12);
+  const newHash = await authSvc.hashPassword(newPassword);
   await pool.execute(
     `UPDATE users SET password_hash = ? WHERE id = ?`,
     [newHash, userId]
   );
 
+  // Invalida tokens emitidos antes del cambio de contraseña.
+  await authSvc.revokeSessions(userId);
+
   logger.info({ userId }, 'Contraseña cambiada');
-  return { success: true };
+  return { success: true, sessions_revoked: true };
 }
 
 module.exports = {
-  getProfile, updateProfile, updateAvatar, deleteAvatar, changePassword
+  serializeUser,
+  getProfile,
+  updateProfile,
+  updateAvatar,
+  deleteAvatar,
+  changePassword,
+  httpError
 };

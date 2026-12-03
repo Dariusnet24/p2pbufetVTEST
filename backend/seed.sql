@@ -1,7 +1,8 @@
 -- ================================================================
--- SEED INICIAL · Cambia contraseñas en producción
+-- SEED INICIAL · Cambia las contraseñas en producción
+-- Usa la misma base de datos que schema.sql (p2pburot) o ajusta aquí.
 -- ================================================================
-USE `railway_legal_db`;
+USE `p2pburot`;
 
 -- Admin por defecto · contraseña: Admin123!Crypto (bcrypt 12 rounds)
 -- ⚠️ Cámbiala inmediatamente tras el primer login.
@@ -12,7 +13,8 @@ VALUES (
   'Administrador Sistema',
   'admin',
   1
-);
+)
+ON DUPLICATE KEY UPDATE `email` = `email`;
 
 -- Setting de pagos por defecto (rate en 0 hasta que admin lo configure)
 INSERT INTO `app_settings` (`setting_key`,`value_json`,`is_encrypted`)
@@ -28,4 +30,5 @@ VALUES (
       "instructions":{"binance_pay_id":"","binance_email":"",
                       "note":"Indica tu Binance Pay ID en la referencia"}}}',
   0
-);
+)
+ON DUPLICATE KEY UPDATE `setting_key` = `setting_key`;

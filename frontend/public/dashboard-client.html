@@ -263,17 +263,23 @@
     </div>
 
     <form id="reportPaymentForm">
-      <input type="text" id="paymentReference" placeholder="Número de Referencia / ID de Transacción" required />
-      <button type="submit" class="btn btn-primary" style="width:100%;">✅ Reportar Pago</button>
+      <input type="text" id="paymentReference" placeholder="Número de Referencia / ID de Transacción" required minlength="4" maxlength="120" autocomplete="off" />
+      <label class="mono" style="display:block;font-size:0.7rem;color:var(--text-muted);margin:0.75rem 0 0.35rem;text-transform:uppercase;">
+        Comprobante (imagen o PDF, máx. 10 MB)
+      </label>
+      <input type="file" id="paymentProof" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" />
+      <p class="mono" style="font-size:0.7rem;color:var(--text-muted);margin:0.35rem 0 0.75rem;">
+        🔒 Se guarda en el almacenamiento privado del bufete, vinculado a tu pago y expediente.
+      </p>
+      <button type="submit" class="btn btn-primary" style="width:100%;">✅ Aceptar y reportar pago</button>
       <button type="button" class="btn btn-ghost" style="width:100%;margin-top:0.5rem;" onclick="closePaymentModal()">Cancelar</button>
     </form>
   </div>
 </div>
 
+<script src="/js/bufete-api.js"></script>
 <script>
-const API_BASE = window.location.hostname === 'localhost'
-  ? 'http://localhost:8080/api'
-  : 'https://bufete-legal-crypto.up.railway.app/api';
+const API_BASE = window.BufeteAPI.API_BASE;
 
 const state = {
   user: null,
@@ -283,29 +289,12 @@ const state = {
   activeTab: 'cases'
 };
 
-function getToken() { try { return localStorage.getItem('token'); } catch(e) { return null; } }
-function getUser() {
-  try { const raw = localStorage.getItem('user'); return raw ? JSON.parse(raw) : null; } catch(e) { return null; }
-}
-function logout() {
-  try { localStorage.removeItem('token'); localStorage.removeItem('user'); } catch(e) {}
-  window.location.href = '/login.html';
-}
+function getToken() { return window.BufeteAPI.getToken(); }
+function getUser() { return window.BufeteAPI.getUser(); }
+function logout() { window.BufeteAPI.logout(); }
 
 async function apiFetch(path, options = {}) {
-  const token = getToken();
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {})
-    }
-  });
-  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error');
-  return data;
+  return window.BufeteAPI.request(path, options);
 }
 
 function showError(msg) {
@@ -339,19 +328,19 @@ function renderCases() {
       <article class="card">
         <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem;">
           <span class="mono" style="font-size:0.75rem;color:var(--neon);font-weight:700;">
-            ${cs.case_code}
+            ${esc(cs.case_code)}
           </span>
-          <span class="badge ${sc}">${st}</span>
+          <span class="badge ${esc(sc)}">${esc(st)}</span>
         </div>
-        <h3>${cs.title}</h3>
+        <h3>${esc(cs.title)}</h3>
         <ul class="card-meta">
-          <li><span>📋</span><span>${cs.case_type}</span></li>
-          <li><span>⚡</span><span>Prioridad: ${cs.priority}</span></li>
-          <li><span>👨‍⚖️</span><span>Abogados: ${cs.lawyers_count || 0}</span></li>
-          <li><span>📆</span><span>${new Date(cs.updated_at).toLocaleDateString('es-VE')}</span></li>
+          <li><span>📋</span><span>${esc(cs.case_type)}</span></li>
+          <li><span>⚡</span><span>Prioridad: ${esc(cs.priority)}</span></li>
+          <li><span>👨‍⚖️</span><span>Abogados: ${esc(cs.lawyers_count || 0)}</span></li>
+          <li><span>📆</span><span>${esc(new Date(cs.updated_at).toLocaleDateString('es-VE'))}</span></li>
         </ul>
         <button class="btn btn-ghost" style="margin-top:1rem;width:100%;"
-          onclick="openCaseDetail(${cs.id})">
+          onclick="openCaseDetail(${Number(cs.id)})">
           Ver detalle
         </button>
       </article>`;
@@ -368,28 +357,46 @@ function renderPayments() {
     return;
   }
   const METHOD = { PAGO_MOVIL:'📱 Pago Móvil', TRANSFERENCIA:'🏦 Transferencia', BINANCE_PAY:'🪙 Binance Pay' };
+  const STATUS = {
+    PENDIENTE: ['badge-warn', 'Pendiente de pago'],
+    REPORTADO: ['badge-info', 'En verificación'],
+    APROBADO: ['badge-ok', 'Aprobado'],
+    RECHAZADO: ['badge-danger', 'Rechazado'],
+    CANCELADO: ['badge-danger', 'Cancelado'],
+    EXPIRADO: ['badge-danger', 'Expirado']
+  };
   c.innerHTML = `
     <table class="table">
       <thead><tr>
         <th>Orden</th><th>Concepto</th><th>Caso</th><th>Método</th>
         <th>Monto</th><th>Estado</th><th>Acción</th>
       </tr></thead>
-      <tbody>${state.orders.map(o => `
+      <tbody>${state.orders.map(o => {
+        const [badge, statusText] = STATUS[o.status] || ['badge-info', o.status];
+        return `
         <tr>
-          <td class="mono">#${o.id}</td>
-          <td>${o.concept}</td>
-          <td class="mono" style="font-size:0.75rem;">${o.case_code || '—'}</td>
-          <td>${METHOD[o.method] || o.method}</td>
-          <td class="mono">$${o.amount_usd}</td>
-          <td><span class="badge badge-info">${o.status}</span></td>
+          <td class="mono">#${Number(o.id)}</td>
+          <td>${esc(o.concept)}</td>
+          <td class="mono" style="font-size:0.75rem;">${esc(o.case_code || '—')}</td>
+          <td>${esc(METHOD[o.method] || o.method)}</td>
+          <td class="mono">$${esc(o.amount_usd)}</td>
+          <td>
+            <span class="badge ${badge}">${esc(statusText)}</span>
+            ${o.reference ? `<div class="mono" style="font-size:0.65rem;color:var(--text-muted);margin-top:0.25rem;">Ref: ${esc(o.reference)}</div>` : ''}
+          </td>
           <td>
             ${o.status === 'PENDIENTE' ? `
-              <button class="btn btn-primary" onclick="openPaymentModal(${o.id})">
+              <button class="btn btn-primary" onclick="openPaymentModal(${Number(o.id)})">
                 💳 Ver Instrucciones
-              </button>` : '—'}
+              </button>` : ''}
+            ${o.proof_document_id ? `
+              <button class="btn btn-ghost" style="margin-top:0.25rem;" onclick="viewProof(${Number(o.proof_document_id)})">
+                📎 Ver comprobante
+              </button>` : ''}
+            ${o.status !== 'PENDIENTE' && !o.proof_document_id ? '—' : ''}
           </td>
-        </tr>
-      `).join('')}</tbody>
+        </tr>`;
+      }).join('')}</tbody>
     </table>`;
 }
 
@@ -405,16 +412,17 @@ function renderAppointments() {
   c.innerHTML = `<div class="grid">${state.appointments.map(a => {
     const isZoom = a.appointment_type === 'ZOOM';
     const date = new Date(a.scheduled_at);
+    const zoom = safeUrl(a.zoom_url);
     return `
       <article class="card">
         <span class="badge ${isZoom ? 'badge-info' : 'badge-warn'}">
           ${isZoom ? '🖥️ Zoom' : '🏛️ Presencial'}
         </span>
-        <h3 style="margin-top:0.5rem;">${a.title}</h3>
+        <h3 style="margin-top:0.5rem;">${esc(a.title)}</h3>
         <ul class="card-meta">
-          <li><span>📅</span><span>${date.toLocaleString('es-VE')}</span></li>
-          ${isZoom && a.zoom_url ? `<li><a href="${a.zoom_url}" target="_blank">🔗 Entrar a Zoom</a></li>` : ''}
-          ${a.agency_name ? `<li><span>🏢</span><span>${a.agency_name}</span></li>` : ''}
+          <li><span>📅</span><span>${esc(date.toLocaleString('es-VE'))}</span></li>
+          ${isZoom && zoom ? `<li><a href="${esc(zoom)}" target="_blank" rel="noopener noreferrer">🔗 Entrar a Zoom</a></li>` : ''}
+          ${a.agency_name ? `<li><span>🏢</span><span>${esc(a.agency_name)}</span></li>` : ''}
         </ul>
       </article>`;
   }).join('')}</div>`;
@@ -488,36 +496,46 @@ window.openCaseDetail = (caseId) => {
 let currentOrderToPay = null;
 
 window.openPaymentModal = (orderId) => {
-  const order = state.orders.find(o => o.id === orderId);
+  const order = state.orders.find(o => Number(o.id) === Number(orderId));
   if (!order) return;
   currentOrderToPay = order;
 
   const box = document.getElementById('paymentDetails');
-  if (order.payment_instructions) {
-    const instr = order.payment_instructions;
+  let instr = order.payment_instructions;
+  if (typeof instr === 'string') {
+    try { instr = JSON.parse(instr); } catch (e) { instr = null; }
+  }
+
+  if (instr) {
     const method = order.method;
-    let html = `<p style="margin:0 0 0.5rem;font-weight:600;">Método: ${method}</p>`;
-    
+    let html = `<p style="margin:0 0 0.5rem;font-weight:600;">Método: ${esc(method)}</p>`;
+
     if (method === 'PAGO_MOVIL') {
-      html += `<p style="margin:0.25rem 0;">🏦 Banco: <b>${instr.bank || 'N/A'}</b></p>`;
-      html += `<p style="margin:0.25rem 0;">📱 Teléfono: <b>${instr.phone || 'N/A'}</b></p>`;
-      html += `<p style="margin:0.25rem 0;">🆔 Cédula/RIF: <b>${instr.id_number || 'N/A'}</b></p>`;
-      html += `<p style="margin:0.25rem 0;">👤 Titular: <b>${instr.holder || 'N/A'}</b></p>`;
+      html += `<p style="margin:0.25rem 0;">🏦 Banco: <b>${esc(instr.bank || 'N/A')}</b></p>`;
+      html += `<p style="margin:0.25rem 0;">📱 Teléfono: <b>${esc(instr.phone || 'N/A')}</b></p>`;
+      html += `<p style="margin:0.25rem 0;">🆔 Cédula/RIF: <b>${esc(instr.id_number || 'N/A')}</b></p>`;
+      html += `<p style="margin:0.25rem 0;">👤 Titular: <b>${esc(instr.holder || 'N/A')}</b></p>`;
     } else if (method === 'TRANSFERENCIA') {
-      html += `<p style="margin:0.25rem 0;">🏦 Banco: <b>${instr.bank || 'N/A'}</b></p>`;
-      html += `<p style="margin:0.25rem 0;">🔢 Cuenta: <b>${instr.account_number || 'N/A'}</b></p>`;
-      html += `<p style="margin:0.25rem 0;">👤 Titular: <b>${instr.holder || 'N/A'}</b></p>`;
+      html += `<p style="margin:0.25rem 0;">🏦 Banco: <b>${esc(instr.bank || 'N/A')}</b></p>`;
+      html += `<p style="margin:0.25rem 0;">🔢 Cuenta: <b>${esc(instr.account_number || 'N/A')}</b></p>`;
+      html += `<p style="margin:0.25rem 0;">👤 Titular: <b>${esc(instr.holder || 'N/A')}</b></p>`;
     } else if (method === 'BINANCE_PAY') {
-      html += `<p style="margin:0.25rem 0;">🪙 Binance ID: <b>${instr.binance_pay_id || 'N/A'}</b></p>`;
-      html += `<p style="margin:0.25rem 0;">📧 Email: <b>${instr.binance_email || 'N/A'}</b></p>`;
+      html += `<p style="margin:0.25rem 0;">🪙 Binance ID: <b>${esc(instr.binance_pay_id || 'N/A')}</b></p>`;
+      html += `<p style="margin:0.25rem 0;">📧 Email: <b>${esc(instr.binance_email || 'N/A')}</b></p>`;
     }
-    
-    html += `<p style="margin-top:1rem;font-size:1.2rem;font-weight:700;color:var(--neon);">Monto a pagar: $${order.amount_usd}</p>`;
+
+    html += `<p style="margin-top:1rem;font-size:1.2rem;font-weight:700;color:var(--neon);">Monto a pagar: $${esc(order.amount_usd)}</p>`;
     box.innerHTML = html;
   } else {
-    box.innerHTML = `<p style="color:var(--danger);">El abogado no ha configurado los datos de pago para este método.</p>`;
+    box.innerHTML = `<p style="color:var(--danger);">No hay datos de pago configurados para este método. Contacta al bufete.</p>`;
   }
+
+  document.getElementById('reportPaymentForm').reset();
   document.getElementById('paymentModal').classList.add('show');
+};
+
+window.viewProof = (documentId) => {
+  window.BufeteAPI.openDocumentById(documentId);
 };
 
 window.closePaymentModal = () => {
@@ -528,21 +546,32 @@ window.closePaymentModal = () => {
 document.getElementById('reportPaymentForm').onsubmit = async (e) => {
   e.preventDefault();
   if (!currentOrderToPay) return;
-  const reference = document.getElementById('paymentReference').value;
+
+  const reference = document.getElementById('paymentReference').value.trim();
+  const fileInput = document.getElementById('paymentProof');
+  const file = fileInput && fileInput.files ? fileInput.files[0] : null;
   const btn = e.target.querySelector('button[type="submit"]');
-  btn.disabled = true; btn.textContent = '⏳...';
+
+  if (reference.length < 4) { alert('Ingresa un número de referencia válido.'); return; }
+  if (file && file.size > 10 * 1024 * 1024) { alert('El comprobante supera 10 MB.'); return; }
+
+  btn.disabled = true; btn.textContent = '⏳ Enviando...';
+
   try {
-    await apiFetch(`/payments/${currentOrderToPay.id}/report`, {
-      method: 'POST',
-      body: JSON.stringify({ reference, paidAt: new Date().toISOString() })
-    });
-    alert('✅ Pago reportado. El administrador lo verificará.');
+    const fd = new FormData();
+    fd.append('reference', reference);
+    fd.append('paid_at', new Date().toISOString());
+    if (file) fd.append('proof', file);
+
+    await window.BufeteAPI.upload(`/payments/${encodeURIComponent(currentOrderToPay.id)}/report`, fd);
+
+    alert('✅ Pago reportado. El administrador verificará el comprobante.');
     closePaymentModal();
     loadAll();
   } catch (err) {
-    alert('Error: ' + err.message);
+    alert('No se pudo reportar el pago: ' + err.message);
   } finally {
-    btn.disabled = false; btn.textContent = '✅ Reportar Pago';
+    btn.disabled = false; btn.textContent = '✅ Aceptar y reportar pago';
   }
 };
 
@@ -574,10 +603,11 @@ document.addEventListener('click', () => {
   document.getElementById('userDropdownEmail').textContent = user.email;
 
   const avatarEl = document.getElementById('userAvatar');
-  if (user.avatar_url) {
-    avatarEl.innerHTML = `<img src="${user.avatar_url}" alt="avatar" />`;
+  const avatarUrl = window.BufeteAPI.mediaUrl(user.avatar_url);
+  if (avatarUrl) {
+    avatarEl.innerHTML = `<img src="${esc(avatarUrl)}" alt="avatar" />`;
   } else {
-    avatarEl.textContent = (user.full_name || user.email).charAt(0).toUpperCase();
+    avatarEl.textContent = (user.full_name || user.email || '?').charAt(0).toUpperCase();
   }
 
   loadAll();

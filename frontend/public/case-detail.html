@@ -325,30 +325,41 @@
   </div>
 </div>
 
+<!-- Modal Reportar Pago (cliente) -->
+<div class="img-modal" id="payReportModal" style="background: rgba(0,0,0,0.5); display:none;">
+  <div class="card" style="max-width: 520px; width: 100%; margin:0;">
+    <h2 style="margin-top:0;">💳 Reportar Pago</h2>
+    <div id="payReportInfo" class="mono" style="font-size:0.85rem;color:var(--text-muted);margin-bottom:1rem;"></div>
+    <form id="payReportForm" class="form-inline">
+      <input type="text" id="payReportRef" placeholder="Número de Referencia / ID de Transacción" required minlength="4" maxlength="120" autocomplete="off">
+      <label style="font-size:0.8rem;font-weight:600;">Comprobante (imagen o PDF, máx. 10 MB)</label>
+      <input type="file" id="payReportFile" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf">
+      <p class="mono" style="font-size:0.7rem;color:var(--text-muted);margin:0;">
+        🔒 El archivo se guarda en el almacenamiento privado y se vincula a tu pago.
+      </p>
+      <div class="modal-actions" style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem; border-top:1px solid var(--border); padding-top:1rem;">
+        <button type="button" class="btn btn-ghost" onclick="closePayReportModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="payReportSubmit">✅ Aceptar y reportar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/bufete-api.js"></script>
 <script>
-const API_BASE = window.location.hostname === 'localhost'
-  ? 'http://localhost:8080/api'
-  : 'https://bufete-legal-crypto.up.railway.app/api';
+const API_BASE = window.BufeteAPI.API_BASE;
 
 let state = {
   user: null, caseData: null, lawyers: [], updates: [],
   documents: [], appointments: [], payments: [], caseId: null
 };
 
-function getToken() { try { return localStorage.getItem('token'); } catch(e) { return null; } }
-function getUser() { try { const r = localStorage.getItem('user'); return r ? JSON.parse(r) : null; } catch(e) { return null; } }
-function logout() { try { localStorage.removeItem('token'); localStorage.removeItem('user'); } catch(e) {} window.location.href = '/login.html'; }
+function getToken() { return window.BufeteAPI.getToken(); }
+function getUser() { return window.BufeteAPI.getUser(); }
+function logout() { window.BufeteAPI.logout(); }
 
 async function apiFetch(path, options = {}) {
-  const token = getToken();
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) }
-  });
-  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error');
-  return data;
+  return window.BufeteAPI.request(path, options);
 }
 
 function showOk(msg) { const a = document.getElementById('alertOk'); a.textContent = '✅ ' + msg; a.classList.add('show'); setTimeout(() => a.classList.remove('show'), 4000); }
@@ -366,26 +377,27 @@ function renderCaseHeader(c) {
   const [priorityText, priorityClass] = PRIORITY_MAP[c.priority] || [c.priority, 'badge-info'];
   return `<div class="case-header">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;position:relative;z-index:1;">
-        <div><span class="case-code">${c.case_code}</span><h1 class="case-title">${c.title}</h1></div>
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;"><span class="badge ${statusClass}">${statusText}</span><span class="badge ${priorityClass}">${priorityText}</span></div>
+        <div><span class="case-code">${esc(c.case_code)}</span><h1 class="case-title">${esc(c.title)}</h1></div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;"><span class="badge ${esc(statusClass)}">${esc(statusText)}</span><span class="badge ${esc(priorityClass)}">${esc(priorityText)}</span></div>
       </div>
       <div class="case-meta">
-        <span>📋 <strong>${c.case_type}</strong></span><span>📆 Abierto: ${formatDateOnly(c.opened_at)}</span><span>🔄 Actualizado: ${formatDate(c.updated_at)}</span>
-        ${c.closed_at ? `<span>🔒 Cerrado: ${formatDateOnly(c.closed_at)}</span>` : ''}
+        <span>📋 <strong>${esc(c.case_type)}</strong></span><span>📆 Abierto: ${esc(formatDateOnly(c.opened_at))}</span><span>🔄 Actualizado: ${esc(formatDate(c.updated_at))}</span>
+        ${c.closed_at ? `<span>🔒 Cerrado: ${esc(formatDateOnly(c.closed_at))}</span>` : ''}
       </div>
     </div>`;
 }
 
 function renderClientInfo(c) {
-  const initial = (c.client_name || 'C').charAt(0).toUpperCase();
+  const initial = esc((c.client_name || 'C').charAt(0).toUpperCase());
+  const avatar = window.BufeteAPI.mediaUrl(c.client_avatar_url);
   return `<div class="card"><h2>👤 Cliente</h2>
       <div class="client-info">
-        <div class="client-avatar">${c.client_avatar_url ? `<img src="${c.client_avatar_url}" alt="avatar">` : initial}</div>
+        <div class="client-avatar">${avatar ? `<img src="${esc(avatar)}" alt="avatar">` : initial}</div>
         <div style="flex:1;min-width:0;">
-          <div style="font-weight:700;">${c.client_name}</div>
-          <div class="mono" style="font-size:0.75rem;color:var(--text-muted);">${c.client_email}</div>
-          ${c.client_phone ? `<div class="mono" style="font-size:0.75rem;color:var(--text-muted);">📞 ${c.client_phone}</div>` : ''}
-          ${c.client_document_id ? `<div class="mono" style="font-size:0.75rem;color:var(--text-muted);">🆔 ${c.client_document_id}</div>` : ''}
+          <div style="font-weight:700;">${esc(c.client_name)}</div>
+          <div class="mono" style="font-size:0.75rem;color:var(--text-muted);">${esc(c.client_email)}</div>
+          ${c.client_phone ? `<div class="mono" style="font-size:0.75rem;color:var(--text-muted);">📞 ${esc(c.client_phone)}</div>` : ''}
+          ${c.client_document_id ? `<div class="mono" style="font-size:0.75rem;color:var(--text-muted);">🆔 ${esc(c.client_document_id)}</div>` : ''}
         </div>
       </div>
     </div>`;
@@ -395,10 +407,11 @@ function renderLawyers() {
   if (!state.lawyers.length) return `<div class="card"><h2>👨‍⚖️ Abogados asignados <span class="count">0</span></h2><div class="empty">No hay abogados asignados aún</div></div>`;
   return `<div class="card"><h2>👨‍⚖️ Abogados asignados <span class="count">${state.lawyers.length}</span></h2>
       ${state.lawyers.map(l => {
-        const initial = (l.full_name || 'A').charAt(0).toUpperCase();
+        const initial = esc((l.full_name || 'A').charAt(0).toUpperCase());
+        const avatar = window.BufeteAPI.mediaUrl(l.avatar_url);
         return `<div class="lawyer-card">
-            <div class="lawyer-avatar">${l.avatar_url ? `<img src="${l.avatar_url}" alt="avatar">` : initial}</div>
-            <div class="lawyer-info"><div class="lawyer-name">${l.full_name} ${l.is_lead ? '<span class="badge badge-ok" style="margin-left:0.5rem;font-size:0.6rem;">PRINCIPAL</span>' : ''}</div><div class="lawyer-email">${l.email}</div></div>
+            <div class="lawyer-avatar">${avatar ? `<img src="${esc(avatar)}" alt="avatar">` : initial}</div>
+            <div class="lawyer-info"><div class="lawyer-name">${esc(l.full_name)} ${l.is_lead ? '<span class="badge badge-ok" style="margin-left:0.5rem;font-size:0.6rem;">PRINCIPAL</span>' : ''}</div><div class="lawyer-email">${esc(l.email)}</div></div>
           </div>`;
       }).join('')}
     </div>`;
@@ -410,9 +423,9 @@ function renderTimeline() {
       <div class="timeline">${state.updates.map(u => {
         const icon = UPDATE_TYPE_ICONS[u.update_type] || '📝';
         const itemClass = u.is_internal ? 'internal' : (u.update_type === 'CAMBIO_ESTATUS' ? 'status-change' : '');
-        return `<div class="timeline-item ${itemClass}">
-            <div class="timeline-meta"><span class="timeline-author">${icon} ${u.author_name || 'Sistema'}</span><span>·</span><span>${formatDate(u.created_at)}</span>${u.is_internal ? '<span style="color:var(--amber);font-weight:600;">🔒 INTERNO</span>' : ''}</div>
-            <div class="timeline-content">${u.content}</div>
+        return `<div class="timeline-item ${esc(itemClass)}">
+            <div class="timeline-meta"><span class="timeline-author">${icon} ${esc(u.author_name || 'Sistema')}</span><span>·</span><span>${esc(formatDate(u.created_at))}</span>${u.is_internal ? '<span style="color:var(--amber);font-weight:600;">🔒 INTERNO</span>' : ''}</div>
+            <div class="timeline-content">${esc(u.content)}</div>
           </div>`;
       }).join('')}</div>
     </div>`;
@@ -439,9 +452,9 @@ function renderDocuments() {
     else if (tipo.includes('PRUEBA') || tipo.includes('EVIDENCIA')) { icono = '📸'; nombreCorto = 'Evidencias'; }
     else if (tipo.includes('COMPROBANTE')) { icono = '🧾'; nombreCorto = 'Comprobantes'; }
     return `
-      <div class="folder-card" onclick="abrirCarpeta('${tipo}')">
+      <div class="folder-card" onclick="abrirCarpeta('${esc(tipo)}')">
         <div class="folder-icon">${icono}</div>
-        <div class="folder-name">${nombreCorto}</div>
+        <div class="folder-name">${esc(nombreCorto)}</div>
         <div class="folder-count">${items.length} archivo(s)</div>
       </div>
     `;
@@ -450,21 +463,21 @@ function renderDocuments() {
   const contenidosHTML = Object.keys(grupos).map(tipo => {
     const items = grupos[tipo];
     return `
-      <div class="folder-content" id="folder-${tipo}">
+      <div class="folder-content" id="folder-${esc(tipo)}">
         <div class="back-to-folders" onclick="cerrarCarpetas()">← Volver a las carpetas</div>
         <div class="docs-grid">
           ${items.map(d => {
             const isImage = d.mime_type && d.mime_type.startsWith('image/');
-            const thumb = d.imgbb_thumb_url || d.imgbb_url;
             return `
               <div class="doc-item">
-                ${canManage ? `<button class="doc-move-btn" title="Mover de carpeta" onclick="event.stopPropagation(); openMoveDocModal(${d.id})">⇄</button>` : ''}
-                <div onclick="openDocument('${d.imgbb_url}', '${d.mime_type}')" style="width:100%; height:100%;">
-                  ${isImage ? `<img class="doc-thumb" src="${thumb}" alt="${d.original_name}" loading="lazy">` : `<div class="doc-icon">📄</div>`}
-                  <div class="doc-name" title="${d.original_name}">${d.original_name}</div>
-                  <!-- 🔥 FECHA Y CATEGORÍA -->
-                  <div class="doc-type">${d.doc_type}</div>
-                  <div class="doc-date">${formatDateOnly(d.created_at)}</div>
+                ${canManage ? `<button class="doc-move-btn" title="Mover de carpeta" onclick="event.stopPropagation(); openMoveDocModal(${Number(d.id)})">⇄</button>` : ''}
+                <div onclick="openDoc(${Number(d.id)})" style="width:100%; height:100%;">
+                  ${isImage
+                    ? `<img class="doc-thumb" data-doc-id="${Number(d.id)}" alt="${esc(d.original_name)}" loading="lazy" style="background:#e5e7eb;">`
+                    : `<div class="doc-icon">📄</div>`}
+                  <div class="doc-name" title="${esc(d.original_name)}">${esc(d.original_name)}</div>
+                  <div class="doc-type">${esc(d.doc_type)}${d.legacy ? ' · histórico' : ''}</div>
+                  <div class="doc-date">${esc(formatDateOnly(d.created_at))}</div>
                 </div>
               </div>
             `;
@@ -482,6 +495,30 @@ function renderDocuments() {
     </div>
   `;
 }
+
+// Descarga autenticada de miniaturas (no se exponen URLs públicas).
+async function hydrateDocThumbs() {
+  const imgs = Array.from(document.querySelectorAll('img.doc-thumb[data-doc-id]'));
+  await Promise.all(imgs.map(async (img) => {
+    try {
+      img.src = await window.BufeteAPI.previewUrl(img.dataset.docId);
+    } catch (err) {
+      const fallback = document.createElement('div');
+      fallback.className = 'doc-icon';
+      fallback.textContent = '📄';
+      if (img.parentNode) img.parentNode.replaceChild(fallback, img);
+    }
+  }));
+}
+
+window.openDoc = (docId) => {
+  const doc = state.documents.find((d) => Number(d.id) === Number(docId));
+  window.BufeteAPI.openDocumentById(
+    docId,
+    doc ? doc.mime_type : '',
+    doc ? doc.original_name : 'documento'
+  );
+};
 
 window.abrirCarpeta = (tipo) => {
   document.getElementById('folderView').style.display = 'none';
@@ -544,19 +581,20 @@ function renderAppointments() {
   return `<div class="card"><h2>📅 Citas <span class="count">${state.appointments.length}</span></h2>
       ${state.appointments.map(a => {
         const isZoom = a.appointment_type === 'ZOOM';
+        const zoom = window.BufeteAPI.safeUrl(a.zoom_url);
         let actions = '';
         if (canManage && isZoom) {
           actions = `
             <div style="margin-top:0.5rem;display:flex;gap:0.5rem;">
-              <button class="btn btn-ghost" style="flex:1;font-size:0.65rem;" onclick="openEditZoomModal(${a.id})">✏️ Editar</button>
-              <button class="btn btn-ghost" style="flex:1;font-size:0.65rem;color:var(--danger);border-color:var(--danger);" onclick="deleteZoomAppointment(${a.id})">🗑️ Eliminar</button>
+              <button class="btn btn-ghost" style="flex:1;font-size:0.65rem;" onclick="openEditZoomModal(${Number(a.id)})">✏️ Editar</button>
+              <button class="btn btn-ghost" style="flex:1;font-size:0.65rem;color:var(--danger);border-color:var(--danger);" onclick="deleteZoomAppointment(${Number(a.id)})">🗑️ Eliminar</button>
             </div>`;
         }
         return `<div class="appt-item ${!isZoom ? 'presencial' : ''}">
-            <div class="appt-title">${isZoom ? '🖥️' : '🏛️'} ${a.title}</div>
-            <div class="appt-meta">📅 ${formatDate(a.scheduled_at)} · ${a.duration_min || 60} min</div>
-            ${a.agency_name ? `<div class="appt-meta">🏢 ${a.agency_name}</div>` : ''}
-            ${a.zoom_url ? `<div style="margin-top:0.4rem;"><a href="${a.zoom_url}" target="_blank" style="color:var(--neon);font-family:IBM Plex Mono,monospace;font-size:0.75rem;">→ Entrar a Zoom</a></div>` : ''}
+            <div class="appt-title">${isZoom ? '🖥️' : '🏛️'} ${esc(a.title)}</div>
+            <div class="appt-meta">📅 ${esc(formatDate(a.scheduled_at))} · ${esc(a.duration_min || 60)} min</div>
+            ${a.agency_name ? `<div class="appt-meta">🏢 ${esc(a.agency_name)}</div>` : ''}
+            ${zoom ? `<div style="margin-top:0.4rem;"><a href="${esc(zoom)}" target="_blank" rel="noopener noreferrer" style="color:var(--neon);font-family:IBM Plex Mono,monospace;font-size:0.75rem;">→ Entrar a Zoom</a></div>` : ''}
             ${actions}
           </div>`;
       }).join('')}
@@ -566,10 +604,16 @@ function renderAppointments() {
 
 function renderPayments() {
   const canManage = ['admin', 'lawyer'].includes(state.user.role);
+  const isClient = state.user.role === 'client';
   let addBtn = '';
   if (canManage) {
     addBtn = `<button class="btn btn-primary" style="width:100%;margin-top:1rem;" onclick="openInvoiceModal()">💳 Generar Cobro</button>`;
   }
+
+  const statusClass = (s) => s === 'APROBADO' ? 'badge-ok'
+    : s === 'PENDIENTE' ? 'badge-warn'
+    : s === 'REPORTADO' ? 'badge-info'
+    : 'badge-danger';
 
   if (!state.payments.length) {
     return `<div class="card"><h2>💳 Pagos <span class="count">0</span></h2><div class="empty">Sin pagos registrados</div>${addBtn}</div>`;
@@ -578,20 +622,33 @@ function renderPayments() {
       ${state.payments.map(p => `
         <div class="payment-item">
           <div>
-            <div style="font-weight:600;">${p.concept}</div>
+            <div style="font-weight:600;">${esc(p.concept)}</div>
             <div class="mono" style="font-size:0.7rem;color:var(--text-muted);">
-              ${p.method} · ${formatDate(p.created_at)}
+              ${esc(p.method)} · ${esc(formatDate(p.created_at))}
               ${p.is_opening_fee ? ' · <span style="color:var(--amber);">APERTURA</span>' : ''}
+              ${p.reference ? `<br>Ref: ${esc(p.reference)}` : ''}
             </div>
           </div>
           <div style="text-align:right;">
-            <div class="payment-amount">$${p.amount_usd}</div>
-            <span class="badge ${p.status === 'APROBADO' ? 'badge-ok' : p.status === 'PENDIENTE' ? 'badge-warn' : p.status === 'REPORTADO' ? 'badge-info' : p.status === 'CANCELADO' ? 'badge-danger' : 'badge-danger'}" style="font-size:0.6rem;">${p.status}</span>
-            ${canManage && p.status === 'PENDIENTE' ? `
-              <button class="btn btn-ghost" style="margin-top:0.5rem;font-size:0.65rem;color:var(--danger);border-color:var(--danger);" onclick="cancelInvoice(${p.id})">
-                🗑️ Cancelar
-              </button>
-            ` : ''}
+            <div class="payment-amount">$${esc(p.amount_usd)}</div>
+            <span class="badge ${statusClass(p.status)}" style="font-size:0.6rem;">${esc(p.status)}</span>
+            <div style="display:flex;flex-direction:column;gap:0.25rem;margin-top:0.35rem;">
+              ${isClient && p.status === 'PENDIENTE' ? `
+                <button class="btn btn-primary" style="font-size:0.65rem;" onclick="openReportPayment(${Number(p.id)})">
+                  📎 Reportar pago
+                </button>
+              ` : ''}
+              ${p.proof_document_id ? `
+                <button class="btn btn-ghost" style="font-size:0.65rem;" onclick="viewProof(${Number(p.proof_document_id)})">
+                  🧾 Ver comprobante
+                </button>
+              ` : ''}
+              ${canManage && p.status === 'PENDIENTE' ? `
+                <button class="btn btn-ghost" style="font-size:0.65rem;color:var(--danger);border-color:var(--danger);" onclick="cancelInvoice(${Number(p.id)})">
+                  🗑️ Cancelar
+                </button>
+              ` : ''}
+            </div>
           </div>
         </div>
       `).join('')}
@@ -634,7 +691,7 @@ function renderFull() {
     <div class="card" style="margin-top: 1.5rem;">
       <h2>📝 Relato del Cliente</h2>
       <div class="timeline-content" style="background: #f8fafc; border: 1px solid var(--border); font-size: 0.95rem; color: var(--text-muted);">
-        ${c.description.replace(/\n/g, '<br>')}
+        ${esc(c.description).replace(/\n/g, '<br>')}
       </div>
     </div>
   ` : '';
@@ -658,6 +715,7 @@ function renderFull() {
     </div>
   `;
   bindForms();
+  hydrateDocThumbs();
 }
 
 function bindForms() {
@@ -674,12 +732,37 @@ function bindForms() {
   const uploadForm = document.getElementById('uploadForm');
   if (uploadForm) {
     uploadForm.addEventListener('submit', async (e) => {
-      e.preventDefault(); const fileInput = document.getElementById('uploadFile'); const file = fileInput.files[0];
-      if (!file) { showErr('Selecciona un archivo'); return; } if (file.size > 10 * 1024 * 1024) { showErr('El archivo supera 10MB'); return; }
-      const btn = document.getElementById('uploadBtn'); btn.disabled = true; btn.textContent = '⏳ Subiendo...';
-      const fd = new FormData(); fd.append('file', file); fd.append('case_id', state.caseId); fd.append('doc_type', document.getElementById('uploadDocType').value);
-      try { const token = getToken(); const res = await fetch(`${API_BASE}/documents/upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Error'); showOk('Documento subido'); fileInput.value = ''; document.getElementById('uploadFileName').textContent = ''; await loadCase(); }
-      catch (err) { showErr(err.message); } finally { btn.disabled = false; btn.textContent = '▸ Subir a la bóveda'; }
+      e.preventDefault();
+      const fileInput = document.getElementById('uploadFile');
+      const file = fileInput.files[0];
+      if (!file) { showErr('Selecciona un archivo'); return; }
+      if (file.size > 10 * 1024 * 1024) { showErr('El archivo supera 10 MB'); return; }
+
+      const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
+      if (!allowed.includes(file.type)) {
+        showErr('Formato no permitido. Usa JPG, PNG, WEBP, GIF o PDF.');
+        return;
+      }
+
+      const btn = document.getElementById('uploadBtn');
+      btn.disabled = true; btn.textContent = '⏳ Subiendo...';
+
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('case_id', state.caseId);
+      fd.append('doc_type', document.getElementById('uploadDocType').value);
+
+      try {
+        await window.BufeteAPI.upload('/documents/upload', fd);
+        showOk('Documento subido a la bóveda segura');
+        fileInput.value = '';
+        document.getElementById('uploadFileName').textContent = '';
+        await loadCase();
+      } catch (err) {
+        showErr(err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = '▸ Subir a la bóveda';
+      }
     });
   }
 }
@@ -693,9 +776,88 @@ async function loadCase() {
   } catch (err) { container.innerHTML = `<div class="card"><div style="color:var(--danger);">⚠ ${err.message}</div></div>`; }
 }
 
-window.openDocument = (url, mime) => { const modal = document.getElementById('imgModal'); const img = document.getElementById('imgModalSrc'); if (mime && mime.startsWith('image/')) { img.src = url; modal.classList.add('show'); } else { window.open(url, '_blank'); } };
+window.openDocument = (url, mime) => {
+  // Compatibilidad: las URLs de ImgBB ya no se usan.
+  if (url) window.open(url, '_blank', 'noopener');
+};
 window.closeImgModal = () => { document.getElementById('imgModal').classList.remove('show'); };
 document.getElementById('imgModal').addEventListener('click', (e) => { if (e.target.id === 'imgModal') closeImgModal(); });
+
+// --- Reportar pago (cliente) ---
+let currentPayOrderId = null;
+
+window.viewProof = (documentId) => window.BufeteAPI.openDocumentById(documentId);
+
+window.openReportPayment = async (orderId) => {
+  currentPayOrderId = orderId;
+  const modal = document.getElementById('payReportModal');
+  const info = document.getElementById('payReportInfo');
+  const form = document.getElementById('payReportForm');
+  form.reset();
+  info.textContent = 'Cargando instrucciones...';
+  modal.style.display = 'flex';
+
+  try {
+    const data = await apiFetch(`/payments/${orderId}`);
+    const order = data.order;
+    let instr = order.payment_instructions;
+    if (typeof instr === 'string') {
+      try { instr = JSON.parse(instr); } catch (e) { instr = null; }
+    }
+
+    let html = `<div>Método: <b>${esc(order.method)}</b> · Monto: <b>$${esc(order.amount_usd)}</b></div>`;
+    if (instr) {
+      if (order.method === 'PAGO_MOVIL') {
+        html += `<div>Banco: ${esc(instr.bank || 'N/A')} · Teléfono: ${esc(instr.phone || 'N/A')}</div>`;
+        html += `<div>Cédula/RIF: ${esc(instr.id_number || 'N/A')} · Titular: ${esc(instr.holder || 'N/A')}</div>`;
+      } else if (order.method === 'TRANSFERENCIA') {
+        html += `<div>Banco: ${esc(instr.bank || 'N/A')} · Cuenta: ${esc(instr.account_number || 'N/A')}</div>`;
+        html += `<div>Titular: ${esc(instr.holder || 'N/A')}</div>`;
+      } else if (order.method === 'BINANCE_PAY') {
+        html += `<div>Binance ID: ${esc(instr.binance_pay_id || 'N/A')} · Email: ${esc(instr.binance_email || 'N/A')}</div>`;
+      }
+    }
+    info.innerHTML = html;
+  } catch (err) {
+    info.textContent = err.message;
+  }
+};
+
+window.closePayReportModal = () => {
+  document.getElementById('payReportModal').style.display = 'none';
+  document.getElementById('payReportForm').reset();
+  currentPayOrderId = null;
+};
+
+document.getElementById('payReportForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!currentPayOrderId) return;
+
+  const reference = document.getElementById('payReportRef').value.trim();
+  const fileInput = document.getElementById('payReportFile');
+  const file = fileInput.files ? fileInput.files[0] : null;
+  if (reference.length < 4) { showErr('Ingresa un número de referencia válido'); return; }
+  if (file && file.size > 10 * 1024 * 1024) { showErr('El comprobante supera 10 MB'); return; }
+
+  const btn = document.getElementById('payReportSubmit');
+  btn.disabled = true; btn.textContent = '⏳ Enviando...';
+
+  const fd = new FormData();
+  fd.append('reference', reference);
+  fd.append('paid_at', new Date().toISOString());
+  if (file) fd.append('proof', file);
+
+  try {
+    await window.BufeteAPI.upload(`/payments/${encodeURIComponent(currentPayOrderId)}/report`, fd);
+    closePayReportModal();
+    showOk('Pago reportado. Un administrador verificará el comprobante.');
+    await loadCase();
+  } catch (err) {
+    showErr(err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '✅ Aceptar y reportar';
+  }
+};
 
 // --- Lógica de Zoom ---
 window.openZoomModal = () => { 
@@ -772,7 +934,21 @@ window.deleteZoomAppointment = async (appointmentId) => {
 };
 
 // --- Lógica de Cobros ---
-window.openInvoiceModal = () => { document.getElementById('invoiceForm').reset(); document.getElementById('invoiceModal').style.display = 'flex'; };
+window.openInvoiceModal = () => {
+  document.getElementById('invoiceForm').reset();
+
+  // El administrador siempre cobra con los datos globales del bufete.
+  // El abogado puede elegir entre sus datos y los globales.
+  const source = document.getElementById('invPaymentSource');
+  if (state.user.role === 'admin') {
+    source.innerHTML = '<option value="admin">👨‍💼 Datos del Administrador (Global)</option>';
+  } else {
+    source.innerHTML = '<option value="lawyer">👨‍⚖️ Mis datos (Abogado)</option>' +
+      '<option value="admin">👨‍💼 Datos del Administrador (Global)</option>';
+  }
+
+  document.getElementById('invoiceModal').style.display = 'flex';
+};
 window.closeInvoiceModal = () => document.getElementById('invoiceModal').style.display = 'none';
 
 document.getElementById('invoiceForm').onsubmit = async (e) => {
@@ -814,18 +990,18 @@ window.cancelInvoice = async (orderId) => {
 };
 
 // Init
-(function init() {
+(async function init() {
   const urlParams = new URLSearchParams(window.location.search);
-  const urlToken = urlParams.get('token');
-  
-  if (urlToken) localStorage.setItem('token', urlToken);
 
   const token = getToken();
-  const user = getUser();
-  
-  if (!user && token) localStorage.setItem('user', JSON.stringify({ role: 'admin', email: 'admin@bufete.com' }));
+  let user = getUser();
 
-  if (!token || !getUser()) { 
+  if (!token) {
+    const savedToken = localStorage.getItem('last_case_token');
+    if (savedToken) localStorage.setItem('token', savedToken);
+  }
+
+  if (!getToken()) {
     document.getElementById('caseContent').innerHTML = `
       <div class="card" style="text-align:center;padding:3rem;">
         <div style="font-size:3rem;margin-bottom:1rem;">🔒</div>
@@ -833,10 +1009,23 @@ window.cancelInvoice = async (orderId) => {
         <p style="color:var(--text-muted);margin-bottom:1.5rem;">Debes iniciar sesión nuevamente.</p>
         <a href="/login.html" class="btn btn-primary" style="display:inline-flex;">▸ Ir al Login</a>
       </div>`;
-    return; 
+    return;
   }
 
-  state.user = getUser();
+  // Si el localStorage perdió el usuario, se recupera del backend.
+  if (!user) {
+    try {
+      const me = await window.BufeteAPI.request('/users/me');
+      user = me.user;
+      window.BufeteAPI.saveSession(null, user);
+    } catch (err) {
+      window.BufeteAPI.clearSession();
+      window.location.href = '/login.html';
+      return;
+    }
+  }
+
+  state.user = user;
 
   let caseId = Number(urlParams.get('id'));
 
@@ -851,13 +1040,13 @@ window.cancelInvoice = async (orderId) => {
     caseId = Number(hashParams.get('id'));
   }
 
-  if (!caseId) {
+  if (!Number.isInteger(caseId) || caseId <= 0) {
     document.getElementById('caseContent').innerHTML =
       `<div class="card" style="text-align:center;padding:3rem;">
         <div style="font-size:3rem;margin-bottom:1rem;">🔍</div>
         <h2 style="justify-content:center;border:none;color:var(--danger);">Falta el ID del expediente</h2>
         <p style="color:var(--text-muted);margin-bottom:1rem;">La URL no contiene el parámetro <code>?id=</code>.</p>
-        <div class="mono" style="background:var(--surface-2);padding:0.75rem;border-radius:8px;font-size:0.8rem;word-break:break-all;margin-bottom:1.5rem;">${window.location.href}</div>
+        <div class="mono" style="background:var(--surface-2);padding:0.75rem;border-radius:8px;font-size:0.8rem;word-break:break-all;margin-bottom:1.5rem;">${esc(window.location.href)}</div>
         <a href="/dashboard-admin.html" class="btn btn-primary" style="display:inline-flex;">← Volver al panel</a>
       </div>`;
     return;
@@ -865,8 +1054,10 @@ window.cancelInvoice = async (orderId) => {
 
   state.caseId = caseId;
   const link = document.getElementById('backLink');
-  const userRole = getUser().role;
-  if (userRole === 'admin') link.href = '/dashboard-admin.html'; else if (userRole === 'lawyer') link.href = '/dashboard-lawyer.html'; else link.href = '/dashboard-client.html';
+  const role = user.role;
+  if (role === 'admin') link.href = '/dashboard-admin.html';
+  else if (role === 'lawyer') link.href = '/dashboard-lawyer.html';
+  else link.href = '/dashboard-client.html';
 
   loadCase();
 })();

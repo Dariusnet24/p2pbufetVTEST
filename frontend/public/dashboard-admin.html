@@ -298,25 +298,18 @@
   </div>
 </div>
 
+<script src="/js/bufete-api.js"></script>
 <script>
-const API_BASE = window.location.hostname === 'localhost' ? 'http://localhost:8080/api' : 'https://bufete-legal-crypto.up.railway.app/api';
+const API_BASE = window.BufeteAPI.API_BASE;
 const state = { user: null, metrics: null, cases: [], users: [], lawyers: [], orders: [], settings: null, activeTab: 'metrics' };
 const modalState = { assignCaseId: null, selectedLawyerIds: new Set(), statusCaseId: null, selectedStatus: null };
 
-function getToken() { try { return localStorage.getItem('token'); } catch(e) { return null; } }
-function getUser() { try { const r = localStorage.getItem('user'); return r ? JSON.parse(r) : null; } catch(e) { return null; } }
-function logout() { try { localStorage.removeItem('token'); localStorage.removeItem('user'); } catch(e) {} window.location.href = '/login.html'; }
+function getToken() { return window.BufeteAPI.getToken(); }
+function getUser() { return window.BufeteAPI.getUser(); }
+function logout() { window.BufeteAPI.logout(); }
 
 async function apiFetch(path, options = {}) {
-  const token = getToken();
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) }
-  });
-  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error');
-  return data;
+  return window.BufeteAPI.request(path, options);
 }
 
 window.openCaseDetail = function(id) {
@@ -337,8 +330,8 @@ window.openAssignModal = async function(caseId) {
     } else {
       list.innerHTML = `<div class="modal-checkbox-list">${state.lawyers.map(l => `
         <label class="modal-checkbox-item">
-          <input type="checkbox" ${currentIds.has(l.id) ? 'checked' : ''} onchange="toggleLawyerSelection(${l.id}, this.checked)" />
-          <div><div style="font-weight:600;font-size:0.9rem;">${l.full_name}</div><div style="font-size:0.75rem;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;">${l.email}</div></div>
+          <input type="checkbox" ${currentIds.has(l.id) ? 'checked' : ''} onchange="toggleLawyerSelection(${Number(l.id)}, this.checked)" />
+          <div><div style="font-weight:600;font-size:0.9rem;">${esc(l.full_name)}</div><div style="font-size:0.75rem;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;">${esc(l.email)}</div></div>
         </label>`).join('')}</div>`;
     }
     document.getElementById('assignModal').classList.add('show');
@@ -421,8 +414,24 @@ window.submitCreateUser = async function(e) {
   finally { btn.disabled = false; btn.textContent = '💾 Crear usuario'; }
 };
 
-window.toggleUser = async function(id) { if (!confirm('¿Cambiar estado?')) return; try { await apiFetch(`/admin/users/${id}/toggle`, { method: 'PATCH' }); loadAll(); } catch (e) { alert(e.message); } };
-window.reviewOrder = async function(orderId, approve) { const note = prompt('Nota:') || ''; try { await apiFetch(`/payments/${orderId}/review`, { method: 'POST', body: JSON.stringify({ approve, note }) }); alert(approve ? '✅ Aprobado' : '❌ Rechazado'); loadAll(); } catch (e) { alert(e.message); } };
+window.toggleUser = async function(id) { if (!confirm('¿Cambiar estado?')) return; try { await apiFetch(`/admin/users/${Number(id)}/toggle`, { method: 'PATCH' }); loadAll(); } catch (e) { alert(e.message); } };
+
+window.viewProof = (documentId) => window.BufeteAPI.openDocumentById(documentId);
+
+window.reviewOrder = async function(orderId, approve) {
+  let note = '';
+  if (approve) {
+    note = prompt('Nota de aprobación (opcional):') || '';
+  } else {
+    note = prompt('Motivo del rechazo (obligatorio):') || '';
+    if (!note.trim()) { alert('Debes indicar el motivo del rechazo.'); return; }
+  }
+  try {
+    await apiFetch(`/payments/${Number(orderId)}/review`, { method: 'POST', body: JSON.stringify({ approve, note }) });
+    alert(approve ? '✅ Pago aprobado' : '❌ Pago rechazado');
+    loadAll();
+  } catch (e) { alert(e.message); }
+};
 
 window.saveSettings = async function() {
   const current = state.settings || {};
@@ -463,21 +472,20 @@ function renderCases() {
     const [st, sc] = STATUS_MAP[cs.status] || [cs.status, 'badge-info'];
     return `<article class="card">
       <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem;">
-        <span class="mono" style="font-size:0.75rem;color:var(--amber);font-weight:700;">${cs.case_code}</span>
-        <span class="badge ${sc}">${st}</span>
+        <span class="mono" style="font-size:0.75rem;color:var(--amber);font-weight:700;">${esc(cs.case_code)}</span>
+        <span class="badge ${esc(sc)}">${esc(st)}</span>
       </div>
-      <h3>${cs.title}</h3>
+      <h3>${esc(cs.title)}</h3>
       <ul class="card-meta">
-        <li><span>👤</span><span>${cs.client_name} (${cs.client_email})</span></li>
-        <li><span>📋</span><span>${cs.case_type}</span></li>
-        <li><span>⚡</span><span>Prioridad: ${cs.priority}</span></li>
-        <li><span>👨‍⚖️</span><span>Abogados: ${cs.lawyers_count || 0}</span></li>
+        <li><span>👤</span><span>${esc(cs.client_name)} (${esc(cs.client_email)})</span></li>
+        <li><span>📋</span><span>${esc(cs.case_type)}</span></li>
+        <li><span>⚡</span><span>Prioridad: ${esc(cs.priority)}</span></li>
+        <li><span>👨‍⚖️</span><span>Abogados: ${esc(cs.lawyers_count || 0)}</span></li>
       </ul>
       <div style="margin-top:1rem;display:flex;flex-wrap:wrap;gap:0.25rem;">
-        <!-- AQUÍ ESTÁ EL CAMBIO: Se envía el token por la URL -->
-        <button onclick="guardarYAbrirCaso(${cs.id})" class="btn btn-primary">Ver</button>
-        <button class="btn btn-warn" onclick="openAssignModal(${cs.id})">Asignar abogado</button>
-        <button class="btn btn-ghost" onclick="openStatusModal(${cs.id})">Cambiar estado</button>
+        <button onclick="guardarYAbrirCaso(${Number(cs.id)})" class="btn btn-primary">Ver</button>
+        <button class="btn btn-warn" onclick="openAssignModal(${Number(cs.id)})">Asignar abogado</button>
+        <button class="btn btn-ghost" onclick="openStatusModal(${Number(cs.id)})">Cambiar estado</button>
       </div>
     </article>`;
   }).join('')}</div>`;
@@ -488,44 +496,45 @@ function renderUsers() {
   c.innerHTML = `<div style="margin-bottom:1rem;"><button class="btn btn-primary" onclick="openCreateUserModal()">+ Nuevo usuario</button></div>
     <table style="width:100%;border-collapse:collapse;background:white;border-radius:12px;overflow:hidden;">
       <thead><tr style="background:var(--surface-2);"><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">ID</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Email</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Nombre</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Rol</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Activo</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Acción</th></tr></thead>
-      <tbody>${state.users.map(u => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem;" class="mono">${u.id}</td><td style="padding:0.75rem;">${u.email}</td><td style="padding:0.75rem;">${u.full_name}</td><td style="padding:0.75rem;"><span class="badge badge-info">${u.role}</span></td><td style="padding:0.75rem;">${u.is_active ? '✅' : '🚫'}</td><td style="padding:0.75rem;"><button class="btn btn-ghost" onclick="toggleUser(${u.id})">${u.is_active ? 'Desactivar' : 'Activar'}</button></td></tr>`).join('')}</tbody>
+      <tbody>${state.users.map(u => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem;" class="mono">${Number(u.id)}</td><td style="padding:0.75rem;">${esc(u.email)}</td><td style="padding:0.75rem;">${esc(u.full_name)}</td><td style="padding:0.75rem;"><span class="badge badge-info">${esc(u.role)}</span></td><td style="padding:0.75rem;">${u.is_active ? '✅' : '🚫'}</td><td style="padding:0.75rem;"><button class="btn btn-ghost" onclick="toggleUser(${Number(u.id)})">${u.is_active ? 'Desactivar' : 'Activar'}</button></td></tr>`).join('')}</tbody>
     </table>`;
 }
 
 function renderOrders() {
   const c = document.getElementById('tabContent'); if (!state.orders.length) { c.innerHTML = `<div class="empty-state">No hay órdenes registradas.</div>`; return; }
   c.innerHTML = `<table style="width:100%;border-collapse:collapse;background:white;border-radius:12px;overflow:hidden;">
-      <thead><tr style="background:var(--surface-2);"><th style="padding:0.75rem;">ID</th><th style="padding:0.75rem;">Usuario</th><th style="padding:0.75rem;">Concepto</th><th style="padding:0.75rem;">Método</th><th style="padding:0.75rem;">Monto</th><th style="padding:0.75rem;">Estado</th><th style="padding:0.75rem;">Acción</th></tr></thead>
-      <tbody>${state.orders.map(o => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem;" class="mono">#${o.id}</td><td style="padding:0.75rem;">${o.email}</td><td style="padding:0.75rem;">${o.concept}</td><td style="padding:0.75rem;">${o.method}</td><td style="padding:0.75rem;" class="mono">$${o.amount_usd}</td><td style="padding:0.75rem;"><span class="badge badge-info">${o.status}</span></td><td style="padding:0.75rem;">${o.status === 'REPORTADO' ? `<button class="btn btn-primary" onclick="reviewOrder(${o.id}, true)">Aprobar</button><button class="btn btn-danger" onclick="reviewOrder(${o.id}, false)">Rechazar</button>` : '—'}</td></tr>`).join('')}</tbody>
+      <thead><tr style="background:var(--surface-2);"><th style="padding:0.75rem;">ID</th><th style="padding:0.75rem;">Usuario</th><th style="padding:0.75rem;">Concepto</th><th style="padding:0.75rem;">Método</th><th style="padding:0.75rem;">Monto</th><th style="padding:0.75rem;">Ref.</th><th style="padding:0.75rem;">Estado</th><th style="padding:0.75rem;">Acción</th></tr></thead>
+      <tbody>${state.orders.map(o => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem;" class="mono">#${Number(o.id)}</td><td style="padding:0.75rem;">${esc(o.email)}</td><td style="padding:0.75rem;">${esc(o.concept)}</td><td style="padding:0.75rem;">${esc(o.method)}</td><td style="padding:0.75rem;" class="mono">$${esc(o.amount_usd)}</td><td style="padding:0.75rem;" class="mono">${esc(o.reference || '—')}</td><td style="padding:0.75rem;"><span class="badge badge-info">${esc(o.status)}</span></td><td style="padding:0.75rem;">${o.status === 'REPORTADO' ? `<button class="btn btn-primary" onclick="reviewOrder(${Number(o.id)}, true)">Aprobar</button><button class="btn btn-danger" onclick="reviewOrder(${Number(o.id)}, false)">Rechazar</button>${o.proof_document_id ? `<button class="btn btn-ghost" onclick="viewProof(${Number(o.proof_document_id)})">🧾 Comprobante</button>` : ''}` : (o.proof_document_id ? `<button class="btn btn-ghost" onclick="viewProof(${Number(o.proof_document_id)})">🧾 Comprobante</button>` : '—')}</td></tr>`).join('')}</tbody>
     </table>`;
 }
 
 function renderSettings() {
   const c = document.getElementById('tabContent'); const s = state.settings || {};
+  const val = (v) => esc(v === null || v === undefined ? '' : v);
   c.innerHTML = `<div style="background:white;padding:2rem;border-radius:12px;max-width:800px;">
       <h2 style="margin-top:0;">Configuración de Pagos y Cobros</h2>
       <label style="display:block;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;text-transform:uppercase;margin:1rem 0 0.35rem;">Tasa Bs/USD</label>
-      <input type="number" step="0.01" id="cfgRate" value="${s.exchange_rate_bs_per_usd || 0}" style="width:100%;padding:0.7rem;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;" />
+      <input type="number" step="0.01" id="cfgRate" value="${val(s.exchange_rate_bs_per_usd || 0)}" style="width:100%;padding:0.7rem;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;" />
       <label style="display:block;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;text-transform:uppercase;margin:1rem 0 0.35rem;">Cobro de apertura (USD)</label>
-      <input type="number" step="0.01" id="cfgOpening" value="${s.opening_fee_usd || 0}" style="width:100%;padding:0.7rem;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;" />
+      <input type="number" step="0.01" id="cfgOpening" value="${val(s.opening_fee_usd || 0)}" style="width:100%;padding:0.7rem;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;" />
       <fieldset style="margin-top:1.5rem;border:1px solid var(--border);border-radius:8px;padding:1rem;"><legend style="color:var(--neon);padding:0 0.5rem;">📱 Pago Móvil</legend>
         <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Habilitado</label><input type="checkbox" id="cfgPmEnabled" ${s.PAGO_MOVIL?.enabled ? 'checked' : ''} />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Banco</label><input id="cfgPmBank" value="${s.PAGO_MOVIL?.instructions?.bank || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Teléfono</label><input id="cfgPmPhone" value="${s.PAGO_MOVIL?.instructions?.phone || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Cédula/RIF</label><input id="cfgPmId" value="${s.PAGO_MOVIL?.instructions?.id_number || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Titular</label><input id="cfgPmHolder" value="${s.PAGO_MOVIL?.instructions?.holder || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Banco</label><input id="cfgPmBank" value="${val(s.PAGO_MOVIL?.instructions?.bank)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Teléfono</label><input id="cfgPmPhone" value="${val(s.PAGO_MOVIL?.instructions?.phone)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Cédula/RIF</label><input id="cfgPmId" value="${val(s.PAGO_MOVIL?.instructions?.id_number)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Titular</label><input id="cfgPmHolder" value="${val(s.PAGO_MOVIL?.instructions?.holder)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
       </fieldset>
       <fieldset style="margin-top:1rem;border:1px solid var(--border);border-radius:8px;padding:1rem;"><legend style="color:var(--plasma);padding:0 0.5rem;">🏦 Transferencia</legend>
         <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Habilitado</label><input type="checkbox" id="cfgTfEnabled" ${s.TRANSFERENCIA?.enabled ? 'checked' : ''} />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Banco</label><input id="cfgTfBank" value="${s.TRANSFERENCIA?.instructions?.bank || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Nº Cuenta</label><input id="cfgTfAccount" value="${s.TRANSFERENCIA?.instructions?.account_number || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Titular</label><input id="cfgTfHolder" value="${s.TRANSFERENCIA?.instructions?.holder || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Cédula/RIF</label><input id="cfgTfId" value="${s.TRANSFERENCIA?.instructions?.id_number || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Banco</label><input id="cfgTfBank" value="${val(s.TRANSFERENCIA?.instructions?.bank)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Nº Cuenta</label><input id="cfgTfAccount" value="${val(s.TRANSFERENCIA?.instructions?.account_number)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Titular</label><input id="cfgTfHolder" value="${val(s.TRANSFERENCIA?.instructions?.holder)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Cédula/RIF</label><input id="cfgTfId" value="${val(s.TRANSFERENCIA?.instructions?.id_number)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
       </fieldset>
       <fieldset style="margin-top:1rem;border:1px solid var(--border);border-radius:8px;padding:1rem;"><legend style="color:var(--amber);padding:0 0.5rem;">🪙 Binance Pay</legend>
         <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Habilitado</label><input type="checkbox" id="cfgBnEnabled" ${s.BINANCE_PAY?.enabled ? 'checked' : ''} />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Binance Pay ID</label><input id="cfgBnId" value="${s.BINANCE_PAY?.instructions?.binance_pay_id || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
-        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Email Binance</label><input id="cfgBnEmail" value="${s.BINANCE_PAY?.instructions?.binance_email || ''}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Binance Pay ID</label><input id="cfgBnId" value="${val(s.BINANCE_PAY?.instructions?.binance_pay_id)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
+        <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;">Email Binance</label><input id="cfgBnEmail" value="${val(s.BINANCE_PAY?.instructions?.binance_email)}" style="width:100%;padding:0.5rem;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;" />
       </fieldset>
       <button class="btn btn-primary" style="margin-top:1.5rem;padding:0.9rem 2rem;" onclick="saveSettings()">💾 Guardar configuración</button>
     </div>`;
@@ -576,8 +585,9 @@ document.getElementById('createUserForm').addEventListener('submit', window.subm
   document.getElementById('userDropdownName').textContent = user.full_name || user.email;
   document.getElementById('userDropdownEmail').textContent = user.email;
   const avatarEl = document.getElementById('userAvatar');
-  if (user.avatar_url) { avatarEl.innerHTML = `<img src="${user.avatar_url}" alt="avatar" />`; } else { avatarEl.textContent = (user.full_name || user.email).charAt(0).toUpperCase(); }
-  apiFetch('/users/me').then(d => { const u = d.user; if (u.avatar_url) document.getElementById('userAvatar').innerHTML = `<img src="${u.avatar_url}" alt="avatar" />`; }).catch(() => {});
+  const avatarUrl = window.BufeteAPI.mediaUrl(user.avatar_url);
+  if (avatarUrl) { avatarEl.innerHTML = `<img src="${esc(avatarUrl)}" alt="avatar" />`; } else { avatarEl.textContent = (user.full_name || user.email || '?').charAt(0).toUpperCase(); }
+  apiFetch('/users/me').then(d => { const u = d.user; const url = window.BufeteAPI.mediaUrl(u.avatar_url); if (url) document.getElementById('userAvatar').innerHTML = `<img src="${esc(url)}" alt="avatar" />`; }).catch(() => {});
   loadAll();
 })();
 

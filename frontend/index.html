@@ -549,6 +549,11 @@
         </div>
         <textarea id="sosMessage" rows="4" data-i18n-placeholder="form_message" placeholder="> Describe tu situación..." required class="w-full px-4 py-3 border text-sm rounded focus:outline-none transition" style="background: var(--input-bg); border-color: var(--border-color); color: var(--text-primary); font-family: 'IBM Plex Mono', monospace;"></textarea>
 
+        <label class="block font-mono text-xs" style="color: var(--text-dim);">
+          <span data-i18n="form_evidence">Adjuntar evidencia (opcional: imagen o PDF, máx. 10 MB)</span>
+          <input type="file" id="sosEvidence" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" class="mt-2 w-full text-xs" style="color: var(--text-muted);" />
+        </label>
+
         <button type="submit" id="sosSubmit" class="btn-cyber w-full py-4 font-bold tracking-widest text-sm" data-i18n="form_submit">
           ⚡ ENVIAR_PROTOCOLO_SOS
         </button>
@@ -624,6 +629,7 @@
         form_name: 'NOMBRE_COMPLETO', form_email: 'EMAIL@DOMINIO.COM', form_phone: '+58_XXX_XXX_XXXX',
         form_opt_1: 'CITACION_CICPC', form_opt_2: 'CITACION_FISCALIA', form_opt_3: 'BLOQUEO_BANCARIO',
         form_opt_4: 'DISPUTA_P2P_OTC', form_opt_5: 'OTRO', form_message: '> Describe tu situación...',
+        form_evidence: 'Adjuntar evidencia (opcional: imagen o PDF, máx. 10 MB)',
         form_submit: '⚡ ENVIAR_PROTOCOLO_SOS', form_privacy: '🔒 ENCRIPTACIÓN_END_TO_END · Privilegio abogado-cliente',
         footer_institutions: '// ORGANISMOS_ANTE_LOS_QUE_OPERAMOS', inst_fiscalia: 'Fiscalía',
         footer_rights: 'Todos_los_derechos_reservados', footer_legal: '[ LEGAL ]', footer_privacy: '[ PRIVACIDAD ]', footer_contact: '[ CONTACTO ]'
@@ -653,6 +659,7 @@
         form_name: 'FULL_NAME', form_email: 'EMAIL@DOMAIN.COM', form_phone: '+58_XXX_XXX_XXXX',
         form_opt_1: 'CICPC_CITATION', form_opt_2: 'PROSECUTOR_CITATION', form_opt_3: 'BANK_FREEZE',
         form_opt_4: 'P2P_OTC_DISPUTE', form_opt_5: 'OTHER', form_message: '> Describe your situation...',
+        form_evidence: 'Attach evidence (optional: image or PDF, max 10 MB)',
         form_submit: '⚡ SEND_SOS_PROTOCOL', form_privacy: '🔒 END_TO_END_ENCRYPTION · Attorney-client privilege',
         footer_institutions: '// AGENCIES_WE_OPERATE_BEFORE', inst_fiscalia: 'Prosecutor',
         footer_rights: 'All_rights_reserved', footer_legal: '[ LEGAL ]', footer_privacy: '[ PRIVACY ]', footer_contact: '[ CONTACT ]'
@@ -740,28 +747,40 @@
       btn.textContent = '⏳ ENVIANDO...';
       status.classList.remove('hidden');
 
-      const payload = {
-        guest_name: document.getElementById('sosName').value,
-        guest_email: document.getElementById('sosEmail').value,
-        guest_phone: document.getElementById('sosPhone').value,
-        case_type: document.getElementById('sosType').value,
-        description: document.getElementById('sosMessage').value,
-        source: 'landing_sos'
-      };
+      const payload = new FormData();
+      payload.append('guest_name', document.getElementById('sosName').value);
+      payload.append('guest_email', document.getElementById('sosEmail').value);
+      payload.append('guest_phone', document.getElementById('sosPhone').value);
+      payload.append('case_type', document.getElementById('sosType').value);
+      payload.append('description', document.getElementById('sosMessage').value);
+      payload.append('source', 'landing_sos');
+
+      const evidence = document.getElementById('sosEvidence');
+      if (evidence && evidence.files && evidence.files[0]) {
+        if (evidence.files[0].size > 10 * 1024 * 1024) {
+          status.textContent = '⚠ La evidencia supera 10 MB';
+          status.style.color = '#ef4444';
+          btn.disabled = false;
+          btn.textContent = '⚡ ENVIAR_PROTOCOLO_SOS';
+          return;
+        }
+        payload.append('evidence_image', evidence.files[0]);
+      }
 
       try {
         const res = await fetch(`${API_BASE}/cases/public-intake`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: payload
         });
 
         const data = await res.json();
 
         if (!res.ok) throw new Error(data.error || 'Error al enviar');
 
+        const safeCode = String(data.case_code || '').replace(/[<>&"']/g, '');
+
         // 🔥 MOSTRAR MENSAJE DE ÉXITO Y LINK DE ACTIVACIÓN
-        status.innerHTML = `✅ Caso <b>${data.case_code}</b> recibido.<br>
+        status.innerHTML = `✅ Caso <b>${safeCode}</b> recibido.<br>
           Revisa tu correo para activar tu cuenta y completar el pago.`;
         status.style.color = 'var(--neon)';
         status.style.fontWeight = '700';

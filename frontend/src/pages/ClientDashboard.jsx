@@ -29,6 +29,10 @@ export default function ClientDashboard() {
   const [newOrder, setNewOrder] = useState({
     concept: '', amount_usd: '', method: 'PAGO_MOVIL'
   });
+  const [payOrder, setPayOrder] = useState(null);
+  const [reference, setReference] = useState('');
+  const [proofFile, setProofFile] = useState(null);
+  const [reporting, setReporting] = useState(false);
 
   async function refresh() {
     setLoading(true);
@@ -53,6 +57,10 @@ export default function ClientDashboard() {
   async function uploadDoc(e, { caseId, appointmentId, docType }) {
     const file = e.target.files[0];
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      alert('El archivo supera 10 MB.');
+      return;
+    }
     const fd = new FormData();
     fd.append('file', file);
     fd.append('doc_type', docType);
@@ -60,13 +68,52 @@ export default function ClientDashboard() {
     if (appointmentId) fd.append('appointment_id', appointmentId);
 
     try {
-      await api.post('/documents/upload', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      await api.post('/documents/upload', fd);
       alert('Documento subido a la bóveda segura.');
       refresh();
     } catch (e2) {
       alert('Error: ' + (e2.response?.data?.error || e2.message));
+    }
+  }
+
+  async function reportPayment(e) {
+    e.preventDefault();
+    if (!payOrder) return;
+    if (reference.trim().length < 4) {
+      alert('Ingresa un número de referencia válido.');
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append('reference', reference.trim());
+    fd.append('paid_at', new Date().toISOString());
+    if (proofFile) fd.append('proof', proofFile);
+
+    setReporting(true);
+    try {
+      await api.post(`/payments/${payOrder.id}/report`, fd);
+      alert('Pago reportado. El administrador verificará el comprobante.');
+      setPayOrder(null);
+      setReference('');
+      setProofFile(null);
+      refresh();
+    } catch (e2) {
+      alert('No se pudo reportar el pago: ' + (e2.response?.data?.error || e2.message));
+    } finally {
+      setReporting(false);
+    }
+  }
+
+  async function openProof(documentId) {
+    try {
+      const res = await api.get(`/documents/${documentId}/download`, {
+        responseType: 'blob'
+      });
+      const url = URL.createObjectURL(res.data);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e2) {
+      alert('No se pudo abrir el comprobante: ' + (e2.response?.data?.error || e2.message));
     }
   }
 
@@ -186,7 +233,8 @@ export default function ClientDashboard() {
         <section className="dashboard__vault">
           <p className="vault-notice">
             🔒 Solo tú, tu abogado asignado y el administrador pueden ver los
-            documentos. Se almacenan vía ImgBB con cifrado en tránsito.
+            documentos. Se almacenan en el volumen privado del bufete y se
+            descargan con verificación de permisos en cada solicitud.
           </p>
           <label className="btn btn--primary">
             ⬆️ Subir documento a bóveda
@@ -239,10 +287,59 @@ export default function ClientDashboard() {
                 </span>
                 <b>${o.amount_usd}</b> — {o.concept}
                 <span className="badge badge--warn">{o.status}</span>
+                {o.reference && (
+                  <span className="mono" style={{ fontSize: '0.75rem' }}>
+                    Ref: {o.reference}
+                  </span>
+                )}
+                {o.status === 'PENDIENTE' && (
+                  <button className="btn btn--primary" type="button"
+                    onClick={() => { setPayOrder(o); setReference(''); setProofFile(null); }}>
+                    📎 Reportar pago
+                  </button>
+                )}
+                {o.proof_document_id && (
+                  <button className="btn btn--ghost" type="button"
+                    onClick={() => openProof(o.proof_document_id)}>
+                    🧾 Ver comprobante
+                  </button>
+                )}
               </li>
             ))}
             {orders.length === 0 && <li>Sin órdenes registradas.</li>}
           </ul>
+
+          {payOrder && (
+            <form onSubmit={reportPayment} className="payment-form">
+              <h3>Reportar pago #{payOrder.id}</h3>
+              <p>
+                Monto: <b>${payOrder.amount_usd}</b> · {METHOD_LABELS[payOrder.method]}
+              </p>
+              <input
+                placeholder="Número de referencia / ID de transacción"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+                minLength={4}
+                maxLength={120}
+                required
+              />
+              <label>
+                Comprobante (imagen o PDF, máx. 10 MB)
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                  onChange={(e) => setProofFile(e.target.files[0] || null)}
+                />
+              </label>
+              <button className="btn btn--primary" type="submit" disabled={reporting}>
+                {reporting ? 'Enviando…' : '✅ Aceptar y reportar'}
+              </button>
+              <button className="btn btn--ghost" type="button"
+                onClick={() => { setPayOrder(null); setReference(''); setProofFile(null); }}>
+                Cancelar
+              </button>
+            </form>
+          )}
         </section>
       )}
     </main>

@@ -112,25 +112,48 @@
     </button>
   </form>
 
+  <div id="paymentSection" class="hidden">
+    <div class="payment-box">
+      <h3>💳 Comprobante de pago de apertura</h3>
+      <div id="paymentOrderInfo" class="mono" style="font-size:0.85rem;color:#92400e;margin-bottom:1rem;"></div>
+
+      <form id="activationPaymentForm">
+        <div class="field">
+          <label>Número de referencia / ID de transacción</label>
+          <input type="text" id="paymentReference" required minlength="4" maxlength="120" autocomplete="off" placeholder="Ej: 0123456789" />
+        </div>
+        <div class="field">
+          <label>Comprobante (imagen o PDF, máx. 10 MB)</label>
+          <input type="file" id="paymentProof" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" />
+        </div>
+        <button type="submit" class="btn btn-primary" id="paymentBtn">
+          ✅ Aceptar y reportar pago
+        </button>
+        <p style="font-size:0.75rem;color:#92400e;margin-top:0.75rem;">
+          🔒 El comprobante se guarda en el almacenamiento privado del bufete y queda vinculado a tu expediente.
+        </p>
+      </form>
+    </div>
+  </div>
+
   <div id="successMessage" class="hidden">
     <div class="payment-box" style="background: #eff6ff; border-color: #bfdbfe; margin-top: 1.5rem;">
       <h3 style="color: #1e40af;">⏳ Tu caso está en revisión</h3>
       <p style="color: #1e40af; font-size: 0.9rem; line-height: 1.5;">
         Hemos recibido tu solicitud con éxito. Nuestro equipo legal está evaluando tu caso.<br><br>
         <strong>Tiempo de respuesta:</strong> Recibirás una notificación en un lapso de <strong>1 a 48 horas</strong>.<br><br>
-        <strong>Activación de cuenta:</strong> Tu cuenta será activada automáticamente una vez que un abogado haya tomado tu caso .
+        <strong>Activación de cuenta:</strong> Tu cuenta se activará automáticamente cuando el bufete verifique y apruebe tu pago de apertura.
       </p>
     </div>
   </div>
 </div>
 
+<script src="/js/bufete-api.js"></script>
 <script>
-const API_BASE = window.location.hostname === 'localhost'
-  ? 'http://localhost:8080/api'
-  : 'https://bufete-legal-crypto.up.railway.app/api';
+const API_BASE = window.BufeteAPI.API_BASE;
 
 const params = new URLSearchParams(window.location.search);
-// 🔥 LÓGICA CLAVE: Lee el token de la URL, o si Railway lo borró, del localStorage
+// Lee el token de la URL o del localStorage si Railway lo recortó.
 let token = params.get('token');
 
 if (!token) {
@@ -139,6 +162,8 @@ if (!token) {
 
 let currentUser = null;
 let currentOrder = null;
+
+function esc(v) { return window.BufeteAPI.esc(v); }
 
 function showError(msg) {
   const a = document.getElementById('alertError');
@@ -177,12 +202,78 @@ async function verifyToken() {
 
 async function loadPaymentOrder() {
   try {
-    const res = await fetch(`${API_BASE}/auth/activation-payment/${token}`);
+    const res = await fetch(`${API_BASE}/auth/activation-payment/${encodeURIComponent(token)}`);
     if (!res.ok) return;
     const data = await res.json();
     currentOrder = data.order;
-  } catch (e) {}
+    renderPaymentOrder();
+  } catch (e) { /* sin pago pendiente */ }
 }
+
+function renderPaymentOrder() {
+  if (!currentOrder) return;
+
+  let instr = currentOrder.payment_instructions;
+  if (typeof instr === 'string') {
+    try { instr = JSON.parse(instr); } catch (e) { instr = null; }
+  }
+
+  let html = `<div>Método: <b>${esc(currentOrder.method)}</b> · Monto: <b>$${esc(currentOrder.amount_usd)}</b></div>`;
+  if (instr) {
+    if (currentOrder.method === 'PAGO_MOVIL') {
+      html += `<div>Banco: ${esc(instr.bank || 'N/A')} · Teléfono: ${esc(instr.phone || 'N/A')}</div>`;
+      html += `<div>Cédula/RIF: ${esc(instr.id_number || 'N/A')} · Titular: ${esc(instr.holder || 'N/A')}</div>`;
+    } else if (currentOrder.method === 'TRANSFERENCIA') {
+      html += `<div>Banco: ${esc(instr.bank || 'N/A')} · Cuenta: ${esc(instr.account_number || 'N/A')}</div>`;
+      html += `<div>Titular: ${esc(instr.holder || 'N/A')}</div>`;
+    } else if (currentOrder.method === 'BINANCE_PAY') {
+      html += `<div>Binance ID: ${esc(instr.binance_pay_id || 'N/A')} · Email: ${esc(instr.binance_email || 'N/A')}</div>`;
+    }
+  }
+
+  document.getElementById('paymentOrderInfo').innerHTML = html;
+  document.getElementById('paymentSection').classList.remove('hidden');
+}
+
+document.getElementById('activationPaymentForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideAlerts();
+
+  const reference = document.getElementById('paymentReference').value.trim();
+  const fileInput = document.getElementById('paymentProof');
+  const file = fileInput.files ? fileInput.files[0] : null;
+
+  if (reference.length < 4) { showError('Ingresa un número de referencia válido'); return; }
+  if (!currentOrder) { showError('No hay un pago pendiente para esta cuenta'); return; }
+  if (file && file.size > 10 * 1024 * 1024) { showError('El comprobante supera 10 MB'); return; }
+
+  const btn = document.getElementById('paymentBtn');
+  btn.disabled = true; btn.textContent = '⏳ Enviando...';
+
+  const fd = new FormData();
+  fd.append('token', token);
+  fd.append('reference', reference);
+  fd.append('paid_at', new Date().toISOString());
+  if (file) fd.append('proof', file);
+
+  try {
+    await window.BufeteAPI.request('/auth/report-activation-payment', {
+      method: 'POST',
+      body: fd,
+      skipAuthRedirect: true,
+      retry: false
+    });
+    showOk('Pago reportado. Un administrador verificará tu comprobante y activará tu cuenta.');
+    document.getElementById('paymentBtn').textContent = '✓ PAGO REPORTADO';
+    document.getElementById('paymentReference').value = '';
+    document.getElementById('paymentProof').value = '';
+    document.getElementById('paymentSection').classList.remove('hidden');
+  } catch (err) {
+    showError(err.message);
+    btn.disabled = false;
+    btn.textContent = '✅ Aceptar y reportar pago';
+  }
+});
 
 document.getElementById('passwordForm').addEventListener('submit', async (e) => {
   e.preventDefault();

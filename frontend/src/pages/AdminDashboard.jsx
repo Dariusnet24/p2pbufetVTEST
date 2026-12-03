@@ -45,12 +45,34 @@ export default function AdminDashboard() {
   }
 
   async function reviewOrder(orderId, approve) {
-    const note = prompt('Nota (opcional):') || '';
+    let note = '';
+    if (approve) {
+      note = prompt('Nota de aprobación (opcional):') || '';
+    } else {
+      note = prompt('Motivo del rechazo (obligatorio):') || '';
+      if (!note.trim()) {
+        alert('Debes indicar el motivo del rechazo.');
+        return;
+      }
+    }
     try {
       await api.post(`/payments/${orderId}/review`, { approve, note });
       loadAll();
     } catch (e) {
       alert('Error: ' + (e.response?.data?.error || e.message));
+    }
+  }
+
+  async function openProof(documentId) {
+    try {
+      const res = await api.get(`/documents/${documentId}/download`, {
+        responseType: 'blob'
+      });
+      const url = URL.createObjectURL(res.data);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      alert('No se pudo abrir el comprobante: ' + (e.response?.data?.error || e.message));
     }
   }
 
@@ -148,6 +170,12 @@ export default function AdminDashboard() {
                           Rechazar
                         </button>
                       </>
+                    )}
+                    {o.proof_document_id && (
+                      <button className="btn btn--ghost"
+                        onClick={() => openProof(o.proof_document_id)}>
+                        🧾 Comprobante
+                      </button>
                     )}
                   </td>
                 </tr>

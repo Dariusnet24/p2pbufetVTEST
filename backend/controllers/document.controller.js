@@ -1,127 +1,148 @@
 // backend/controllers/document.controller.js
-const { uploadDocumentToImgBB, deleteDocument } = require('../services/imgbb.service');
+// Bóveda documental: subida, metadatos, descarga autenticada, borrado y
+// clasificación. Toda operación valida la propiedad del recurso.
+
 const { pool } = require('../config/db');
+const docSvc = require('../services/document.service');
+const { ALLOWED_MIME } = require('../config/storage');
+const { cleanText } = require('../utils/sanitize');
 const logger = require('../utils/logger');
 
 async function upload(req, res, next) {
   try {
     if (!req.file) {
-      return res.status(400).json({ error: 'No se recibió archivo' });
+      return res.status(400).json({ error: 'No se recibió ningún archivo' });
+    }
+    if (!req.case) {
+      return res.status(400).json({ error: 'Expediente no válido' });
     }
 
-    const { case_id, appointment_id, doc_type } = req.body;
-
-    // 🔒 VALIDACIÓN ESTRICTA DE ACCESO AL CASO
-    if (case_id) {
-      const role = req.user.role;
-      let accessQuery = '';
-      let params = [];
-
-      if (role === 'admin') {
-        accessQuery = `SELECT id FROM cases WHERE id = ?`;
-        params = [case_id];
-      } else if (role === 'lawyer') {
-        accessQuery = `
-          SELECT c.id FROM cases c
-            JOIN case_lawyer_access cla ON cla.case_id = c.id
-           WHERE c.id = ?
-             AND cla.lawyer_id = ?
-             AND cla.is_active = 1
-             AND cla.revoked_at IS NULL`;
-        params = [case_id, req.user.id];
-      } else {
-        accessQuery = `SELECT id FROM cases WHERE id = ? AND client_id = ?`;
-        params = [case_id, req.user.id];
-      }
-
-      const [rows] = await pool.execute(accessQuery, params);
-      if (!rows.length) {
-        return res.status(403).json({ error: 'Sin acceso a este expediente' });
-      }
-    } else if (req.user.role === 'client') {
-      return res.status(400).json({
-        error: 'Los clientes deben adjuntar sus documentos a un caso'
-      });
-    }
-
-    const result = await uploadDocumentToImgBB({
+    const doc = await docSvc.createDocument({
       buffer: req.file.buffer,
       originalName: req.file.originalname,
       mimeType: req.file.mimetype,
       uploadedBy: req.user.id,
-      caseId: case_id || null,
-      appointmentId: appointment_id || null,
-      docType: doc_type || 'OTRO'
+      actorRole: req.user.role,
+      caseId: req.case.id,
+      appointmentId: req.body.appointment_id || null,
+      docType: req.body.doc_type || 'OTRO',
+      isVisibleToClient: req.user.role === 'client'
+        ? true
+        : String(req.body.is_visible_to_client ?? '1') !== '0'
     });
 
-    // Registrar en bitácora del caso
-    if (case_id) {
-      await pool.execute(
-        `INSERT INTO case_updates
-          (case_id, author_id, update_type, content, is_internal)
-         VALUES (?,?,?,?,0)`,
-        [case_id, req.user.id, 'DOCUMENTO',
-         `Documento subido: ${req.file.originalname} (${doc_type || 'OTRO'})`]
-      );
-    }
+    await pool.execute(
+      `INSERT INTO case_updates (case_id, author_id, update_type, content, is_internal)
+       VALUES (?,?,?,?,0)`,
+      [
+        req.case.id,
+        req.user.id,
+        'DOCUMENTO',
+        cleanText(`Documento subido: ${doc.original_name} (${doc.doc_type})`, 500)
+      ]
+    );
 
-    res.status(201).json({ success: true, document: result });
+    logger.info(
+      { documentId: doc.id, caseId: req.case.id, userId: req.user.id },
+      'Documento subido'
+    );
+
+    return res.status(201).json({ success: true, document: doc });
   } catch (err) {
-    logger.error({ err: err.message }, 'document.upload');
-    next(err);
+    return next(err);
+  }
+}
+
+async function listByCase(req, res, next) {
+  try {
+    const documents = await docSvc.listDocumentsForCase(
+      req.params.caseId,
+      req.user
+    );
+    return res.json({ success: true, documents });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function metadata(req, res, next) {
+  try {
+    const doc = await docSvc.getDocumentForUser(req.params.id, req.user);
+    return res.json({
+      success: true,
+      document: {
+        ...docSvc.serializeDocument(doc),
+        case_code: doc.case_code || null
+      }
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * Descarga autenticada: cada request verifica propiedad del documento.
+ * No se exponen URLs públicas ni rutas del volumen.
+ */
+async function download(req, res, next) {
+  try {
+    const doc = await docSvc.getDocumentForUser(req.params.id, req.user);
+    const { stream, size } = await docSvc.openDocumentStream(doc);
+
+    const mime = ALLOWED_MIME.includes(doc.mime_type)
+      ? doc.mime_type
+      : 'application/octet-stream';
+
+    const wantsInline =
+      String(req.query.disposition || '') === 'inline' &&
+      mime.startsWith('image/');
+
+    res.setHeader('Content-Type', mime);
+    if (size) res.setHeader('Content-Length', String(size));
+    res.setHeader(
+      'Content-Disposition',
+      docSvc.contentDisposition(doc.original_name, wantsInline ? 'inline' : 'attachment')
+    );
+    res.setHeader('Cache-Control', 'private, no-store, no-transform');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Referrer-Policy', 'no-referrer');
+
+    stream.on('error', (err) => {
+      logger.error({ err: err.message, documentId: doc.id }, 'Error al leer archivo');
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'No se pudo leer el archivo' });
+      } else {
+        res.destroy();
+      }
+    });
+
+    stream.pipe(res);
+  } catch (err) {
+    return next(err);
   }
 }
 
 async function remove(req, res, next) {
   try {
-    const result = await deleteDocument(
-      Number(req.params.id), req.user.id, req.user.role
-    );
-    res.json(result);
-  } catch (err) { next(err); }
-}
-
-// 🔥 NUEVA FUNCIÓN: Mover documento de carpeta
-async function moveDocument(req, res, next) {
-  try {
-    const { id } = req.params;
-    const { new_type } = req.body;
-
-    if (!new_type) {
-      return res.status(400).json({ error: 'El nuevo tipo es requerido' });
-    }
-
-    // Verificar que el documento pertenezca a un caso accesible
-    const [rows] = await pool.execute(
-      `SELECT d.id, c.client_id, c.lawyer_id 
-         FROM documents d
-         JOIN cases c ON c.id = d.case_id
-        WHERE d.id = ?`,
-      [id]
-    );
-
-    if (!rows.length) {
-      return res.status(404).json({ error: 'Documento no encontrado' });
-    }
-
-    const doc = rows[0];
-    const canManage = req.user.role === 'admin' || 
-                      doc.client_id === req.user.id || 
-                      doc.lawyer_id === req.user.id;
-
-    if (!canManage) {
-      return res.status(403).json({ error: 'No tienes permiso para modificar este documento' });
-    }
-
-    await pool.execute(
-      `UPDATE documents SET doc_type = ? WHERE id = ?`,
-      [new_type, id]
-    );
-
-    res.json({ success: true, message: 'Documento movido correctamente' });
+    const result = await docSvc.deleteDocument(req.params.id, req.user);
+    return res.json(result);
   } catch (err) {
-    next(err);
+    return next(err);
   }
 }
 
-module.exports = { upload, remove, moveDocument };
+async function move(req, res, next) {
+  try {
+    const { new_type: newType } = req.body;
+    if (!newType) {
+      return res.status(400).json({ error: 'El nuevo tipo de documento es requerido' });
+    }
+    const result = await docSvc.moveDocument(req.params.id, req.user, newType);
+    return res.json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = { upload, listByCase, metadata, download, remove, move };

@@ -15,7 +15,10 @@ export function AuthProvider({ children }) {
       return;
     }
     api.get('/auth/me')
-      .then(({ data }) => setUser(data.user))
+      .then(({ data }) => {
+        setUser(data.user);
+        localStorage.setItem('user', JSON.stringify(data.user));
+      })
       .catch(() => localStorage.removeItem('token'))
       .finally(() => setLoading(false));
   }, []);
@@ -23,14 +26,17 @@ export function AuthProvider({ children }) {
   async function login(email, password, totp) {
     const { data } = await api.post('/auth/login', { email, password, totp });
     localStorage.setItem('token', data.access_token);
+    localStorage.setItem('user', JSON.stringify(data.user));
     setUser(data.user);
     return data.user;
   }
 
   function logout() {
+    api.post('/auth/logout').catch(() => {});
     localStorage.removeItem('token');
+    localStorage.removeItem('user');
     setUser(null);
-    window.location.href = '/';
+    window.location.href = '/login.html';
   }
 
   return (

@@ -1,8 +1,12 @@
 // backend/services/pdf.service.js
+// Generación de PDFs con Puppeteer (OPCIONAL).
+// `puppeteer-core` ya no se instala por defecto para evitar dependencias
+// transitivas vulnerables (tar/extract-zip/basic-ftp). Si necesitas PDFs:
+//   npm install puppeteer-core@^25
+// y usa Node >= 22.12 (requisito de Puppeteer 25).
 const fs = require('fs/promises');
 const path = require('path');
 const Handlebars = require('handlebars');
-const puppeteer = require('puppeteer-core');
 const logger = require('../utils/logger');
 
 const TEMPLATES_DIR = path.join(__dirname, '..', 'templates');
@@ -18,12 +22,29 @@ async function compileTemplate(name) {
 }
 
 let browserPromise = null;
+
+function loadPuppeteer() {
+  try {
+    // eslint-disable-next-line global-require
+    return require('puppeteer-core');
+  } catch {
+    throw Object.assign(
+      new Error(
+        'Generación de PDF no disponible: instala puppeteer-core con ' +
+        '"npm install puppeteer-core@^25" (requiere Node >= 22.12).'
+      ),
+      { status: 503, code: 'PDF_ENGINE_UNAVAILABLE' }
+    );
+  }
+}
+
 async function getBrowser() {
   if (browserPromise) return browserPromise;
+  const puppeteer = loadPuppeteer();
   browserPromise = puppeteer.launch({
     executablePath: process.env.PUPPETEER_EXECUTABLE_PATH
       || '/usr/bin/chromium-browser',
-    headless: 'new',
+    headless: true,
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',

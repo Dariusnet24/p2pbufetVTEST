@@ -286,41 +286,23 @@
   </div>
 </main>
 
+<script src="/js/bufete-api.js"></script>
 <script>
-const API_BASE = window.location.hostname === 'localhost'
-  ? 'http://localhost:8080/api'
-  : 'https://bufete-legal-crypto.up.railway.app/api';
+const API_BASE = window.BufeteAPI.API_BASE;
 
 let currentUser = null;
 
-function getToken() { try { return localStorage.getItem('token'); } catch(e) { return null; } }
-function getUser() { try { const r = localStorage.getItem('user'); return r ? JSON.parse(r) : null; } catch(e) { return null; } }
+function getToken() { return window.BufeteAPI.getToken(); }
+function getUser() { return window.BufeteAPI.getUser(); }
 function updateStoredUser(u) { try { localStorage.setItem('user', JSON.stringify(u)); } catch(e) {} }
-function logout() { try { localStorage.removeItem('token'); localStorage.removeItem('user'); } catch(e) {} window.location.href = '/login.html'; }
+function logout() { window.BufeteAPI.logout(); }
 
 async function apiFetch(path, options = {}) {
-  const token = getToken();
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) }
-  });
-  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error');
-  return data;
+  return window.BufeteAPI.request(path, options);
 }
 
 async function apiUpload(path, formData) {
-  const token = getToken();
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: formData
-  });
-  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error');
-  return data;
+  return window.BufeteAPI.upload(path, formData);
 }
 
 function showOk(msg) { const a = document.getElementById('alertOk'); a.textContent = '✅ ' + msg; a.classList.add('show'); document.getElementById('alertError').classList.remove('show'); setTimeout(() => a.classList.remove('show'), 4000); }
@@ -329,7 +311,8 @@ function showErr(msg) { const a = document.getElementById('alertError'); a.textC
 function renderAvatar(url) {
   const img = document.getElementById('avatarImg');
   const placeholder = document.getElementById('avatarPlaceholder');
-  if (url) { img.src = url; img.style.display = 'block'; placeholder.style.display = 'none'; }
+  const resolved = window.BufeteAPI.mediaUrl(url);
+  if (resolved) { img.src = resolved; img.style.display = 'block'; placeholder.style.display = 'none'; }
   else { img.style.display = 'none'; placeholder.style.display = 'flex'; }
 }
 
@@ -388,23 +371,26 @@ async function loadPaymentSettings() {
   try {
     const data = await apiFetch('/users/me/payment-settings');
     const settings = data.settings || {};
-    
-    if (settings.PAGO_MOVIL) {
-      document.getElementById('pmBank').value = settings.PAGO_MOVIL.bank || '';
-      document.getElementById('pmPhone').value = settings.PAGO_MOVIL.phone || '';
-      document.getElementById('pmId').value = settings.PAGO_MOVIL.id_number || '';
-      document.getElementById('pmHolder').value = settings.PAGO_MOVIL.holder || '';
-    }
-    if (settings.TRANSFERENCIA) {
-      document.getElementById('tfBank').value = settings.TRANSFERENCIA.bank || '';
-      document.getElementById('tfAccount').value = settings.TRANSFERENCIA.account_number || '';
-      document.getElementById('tfHolder').value = settings.TRANSFERENCIA.holder || '';
-      document.getElementById('tfId').value = settings.TRANSFERENCIA.id_number || '';
-    }
-    if (settings.BINANCE_PAY) {
-      document.getElementById('bnId').value = settings.BINANCE_PAY.binance_pay_id || '';
-      document.getElementById('bnEmail').value = settings.BINANCE_PAY.binance_email || '';
-    }
+    const instr = (method) => {
+      const cfg = settings[method] || {};
+      return cfg.instructions && typeof cfg.instructions === 'object' ? cfg.instructions : cfg;
+    };
+
+    const pm = instr('PAGO_MOVIL');
+    document.getElementById('pmBank').value = pm.bank || '';
+    document.getElementById('pmPhone').value = pm.phone || '';
+    document.getElementById('pmId').value = pm.id_number || '';
+    document.getElementById('pmHolder').value = pm.holder || '';
+
+    const tf = instr('TRANSFERENCIA');
+    document.getElementById('tfBank').value = tf.bank || '';
+    document.getElementById('tfAccount').value = tf.account_number || '';
+    document.getElementById('tfHolder').value = tf.holder || '';
+    document.getElementById('tfId').value = tf.id_number || '';
+
+    const bn = instr('BINANCE_PAY');
+    document.getElementById('bnId').value = bn.binance_pay_id || '';
+    document.getElementById('bnEmail').value = bn.binance_email || '';
   } catch (e) {
     console.warn('No se pudieron cargar los datos de pago:', e.message);
   }
@@ -418,20 +404,29 @@ document.getElementById('paymentSettingsForm').onsubmit = async (e) => {
   
   const settings = {
     PAGO_MOVIL: {
-      bank: document.getElementById('pmBank').value,
-      phone: document.getElementById('pmPhone').value,
-      id_number: document.getElementById('pmId').value,
-      holder: document.getElementById('pmHolder').value
+      enabled: true,
+      instructions: {
+        bank: document.getElementById('pmBank').value,
+        phone: document.getElementById('pmPhone').value,
+        id_number: document.getElementById('pmId').value,
+        holder: document.getElementById('pmHolder').value
+      }
     },
     TRANSFERENCIA: {
-      bank: document.getElementById('tfBank').value,
-      account_number: document.getElementById('tfAccount').value,
-      holder: document.getElementById('tfHolder').value,
-      id_number: document.getElementById('tfId').value
+      enabled: true,
+      instructions: {
+        bank: document.getElementById('tfBank').value,
+        account_number: document.getElementById('tfAccount').value,
+        holder: document.getElementById('tfHolder').value,
+        id_number: document.getElementById('tfId').value
+      }
     },
     BINANCE_PAY: {
-      binance_pay_id: document.getElementById('bnId').value,
-      binance_email: document.getElementById('bnEmail').value
+      enabled: true,
+      instructions: {
+        binance_pay_id: document.getElementById('bnId').value,
+        binance_email: document.getElementById('bnEmail').value
+      }
     }
   };
 
@@ -508,8 +503,9 @@ document.getElementById('passwordForm').addEventListener('submit', async (e) => 
       method: 'POST',
       body: JSON.stringify({ currentPassword: document.getElementById('currentPassword').value, newPassword: document.getElementById('newPassword').value })
     });
-    showOk('Contraseña cambiada correctamente');
     document.getElementById('passwordForm').reset();
+    showOk('Contraseña cambiada. Por seguridad debes iniciar sesión de nuevo…');
+    setTimeout(() => { window.BufeteAPI.clearSession(); window.location.href = '/login.html'; }, 1800);
   } catch (err) { showErr(err.message); } finally { btn.disabled = false; btn.textContent = '🔑 Cambiar contraseña'; }
 });
 
@@ -543,10 +539,10 @@ document.getElementById('disableTotpBtn').addEventListener('click', async () => 
   if (!password) return;
   try {
     await apiFetch('/auth/2fa/disable', { method: 'POST', body: JSON.stringify({ password }) });
-    showOk('2FA desactivado');
+    showOk('2FA desactivado. Por seguridad debes iniciar sesión de nuevo…');
     currentUser.totp_enabled = 0;
     updateStoredUser(currentUser);
-    renderTotpStatus(false);
+    setTimeout(() => { window.BufeteAPI.clearSession(); window.location.href = '/login.html'; }, 1500);
   } catch (err) { showErr(err.message); }
 });
 

@@ -21,10 +21,20 @@ CREATE TABLE IF NOT EXISTS `users` (
   `full_name`       VARCHAR(150) NOT NULL,
   `phone`           VARCHAR(30)  DEFAULT NULL,
   `document_id`     VARCHAR(40)  DEFAULT NULL,
+  `birth_date`      DATE         DEFAULT NULL,
+  `avatar_url`      VARCHAR(500) DEFAULT NULL,
+  `avatar_delete_url` VARCHAR(500) DEFAULT NULL,
+  `avatar_storage_key` VARCHAR(255) DEFAULT NULL,
+  `payment_settings` JSON        DEFAULT NULL,
   `role`            ENUM('client','lawyer','admin') NOT NULL DEFAULT 'client',
   `is_active`       TINYINT(1) NOT NULL DEFAULT 1,
   `totp_secret`     VARCHAR(64)  DEFAULT NULL,
   `totp_enabled`    TINYINT(1) NOT NULL DEFAULT 0,
+  `token_version`   INT UNSIGNED NOT NULL DEFAULT 0
+                    COMMENT 'se incrementa para revocar todos los JWT',
+  `activation_token` VARCHAR(64) DEFAULT NULL,
+  `activation_expires_at` DATETIME DEFAULT NULL,
+  `password_set_at` DATETIME DEFAULT NULL,
   `last_login_at`   DATETIME DEFAULT NULL,
   `created_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -32,7 +42,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_users_email` (`email`),
   KEY `idx_users_role` (`role`),
-  KEY `idx_users_active` (`is_active`)
+  KEY `idx_users_active` (`is_active`),
+  KEY `idx_users_activation_token` (`activation_token`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------
@@ -189,14 +200,21 @@ CREATE TABLE IF NOT EXISTS `documents` (
   `original_name`  VARCHAR(255) NOT NULL,
   `mime_type`      VARCHAR(100) NOT NULL,
   `file_size_kb`   INT UNSIGNED DEFAULT NULL,
+  `file_size_bytes` INT UNSIGNED DEFAULT NULL,
+  -- Almacenamiento propio (Railway Volume / S3). La key es opaca.
+  `storage_driver` VARCHAR(20)  DEFAULT NULL,
+  `storage_key`    VARCHAR(255) DEFAULT NULL,
+  `sha256`         CHAR(64)     DEFAULT NULL,
+  -- Columnas heredadas de ImgBB: solo para migración de archivos antiguos.
   `imgbb_id`       VARCHAR(80)  DEFAULT NULL,
-  `imgbb_url`      VARCHAR(500) NOT NULL,
+  `imgbb_url`      VARCHAR(500) DEFAULT NULL,
   `imgbb_display_url` VARCHAR(500) DEFAULT NULL,
   `imgbb_delete_url`  VARCHAR(500) DEFAULT NULL,
   `imgbb_thumb_url`   VARCHAR(500) DEFAULT NULL,
   `is_visible_to_client` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_docs_storage_key` (`storage_key`),
   KEY `idx_docs_case`        (`case_id`),
   KEY `idx_docs_uploader`    (`uploaded_by`),
   CONSTRAINT `fk_docs_case`
@@ -223,7 +241,7 @@ CREATE TABLE IF NOT EXISTS `payment_orders` (
   `amount_bs`         DECIMAL(14,2) DEFAULT NULL,
   `rate_used`         DECIMAL(12,4) DEFAULT NULL,
   `is_opening_fee`    TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = cobro de apertura',
-  `status`            ENUM('PENDIENTE','REPORTADO','APROBADO','RECHAZADO','EXPIRADO')
+  `status`            ENUM('PENDIENTE','REPORTADO','APROBADO','RECHAZADO','CANCELADO','EXPIRADO')
                       NOT NULL DEFAULT 'PENDIENTE',
   `payment_instructions` JSON NULL,
   `reference`         VARCHAR(120) DEFAULT NULL,
@@ -242,6 +260,8 @@ CREATE TABLE IF NOT EXISTS `payment_orders` (
   KEY `idx_po_user`   (`user_id`),
   KEY `idx_po_case`   (`case_id`),
   KEY `idx_po_status` (`status`),
+  KEY `idx_po_reference` (`reference`),
+  KEY `idx_po_proof`  (`proof_document_id`),
   CONSTRAINT `fk_po_user`
     FOREIGN KEY (`user_id`) REFERENCES `users`(`id`)
     ON DELETE RESTRICT ON UPDATE CASCADE,

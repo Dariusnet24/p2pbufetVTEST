@@ -1,0 +1,72 @@
+-- ================================================================
+-- Migración v3.0 · almacenamiento propio + seguridad
+-- Fecha: 2026-12-01
+--
+-- ⚠️  REFERENCIA PARA phpMyAdmin.
+--     Estas sentencias NO son idempotentes: si una columna ya existe,
+--     el ALTER falla. La vía recomendada es:
+--
+--         cd backend && npm run db:migrate
+--
+--     (el script Node comprueba information_schema antes de cada cambio).
+--
+--     Si usas este archivo, ejecuta solo las líneas de las columnas que
+--     falten y haz un backup antes.
+-- ================================================================
+
+USE `p2pburot`;
+
+-- ------------------------------------------------------------------
+-- 1) USERS: perfil, avatar propio, revocación de sesiones, activación
+-- ------------------------------------------------------------------
+ALTER TABLE `users`
+  ADD COLUMN `birth_date` DATE DEFAULT NULL,
+  ADD COLUMN `avatar_url` VARCHAR(500) DEFAULT NULL,
+  ADD COLUMN `avatar_delete_url` VARCHAR(500) DEFAULT NULL,
+  ADD COLUMN `avatar_storage_key` VARCHAR(255) DEFAULT NULL,
+  ADD COLUMN `payment_settings` JSON DEFAULT NULL,
+  ADD COLUMN `token_version` INT UNSIGNED NOT NULL DEFAULT 0,
+  ADD COLUMN `activation_token` VARCHAR(64) DEFAULT NULL,
+  ADD COLUMN `activation_expires_at` DATETIME DEFAULT NULL,
+  ADD COLUMN `password_set_at` DATETIME DEFAULT NULL,
+  ADD INDEX `idx_users_activation_token` (`activation_token`);
+
+-- ------------------------------------------------------------------
+-- 2) DOCUMENTS: storage propio; ImgBB pasa a legado
+-- ------------------------------------------------------------------
+ALTER TABLE `documents`
+  MODIFY COLUMN `imgbb_url` VARCHAR(500) DEFAULT NULL,
+  ADD COLUMN `file_size_bytes` INT UNSIGNED DEFAULT NULL,
+  ADD COLUMN `storage_driver` VARCHAR(20) DEFAULT NULL,
+  ADD COLUMN `storage_key` VARCHAR(255) DEFAULT NULL,
+  ADD COLUMN `sha256` CHAR(64) DEFAULT NULL,
+  ADD UNIQUE KEY `uq_docs_storage_key` (`storage_key`),
+  ADD KEY `idx_docs_storage_driver` (`storage_driver`);
+
+-- ------------------------------------------------------------------
+-- 3) PAYMENT_ORDERS: estado CANCELADO + índices
+-- ------------------------------------------------------------------
+ALTER TABLE `payment_orders`
+  MODIFY COLUMN `status` ENUM(
+    'PENDIENTE','REPORTADO','APROBADO','RECHAZADO','CANCELADO','EXPIRADO'
+  ) NOT NULL DEFAULT 'PENDIENTE',
+  ADD KEY `idx_po_reference` (`reference`),
+  ADD KEY `idx_po_proof` (`proof_document_id`);
+
+-- ------------------------------------------------------------------
+-- 4) Configuración de pagos por defecto (si no existe)
+-- ------------------------------------------------------------------
+INSERT INTO `app_settings` (`setting_key`, `value_json`, `is_encrypted`)
+VALUES (
+  'payments',
+  JSON_OBJECT(
+    'exchange_rate_bs_per_usd', 0,
+    'opening_fee_usd', 10,
+    'PAGO_MOVIL', JSON_OBJECT('enabled', FALSE, 'instructions', JSON_OBJECT()),
+    'TRANSFERENCIA', JSON_OBJECT('enabled', FALSE, 'instructions', JSON_OBJECT()),
+    'BINANCE_PAY', JSON_OBJECT('enabled', FALSE, 'instructions', JSON_OBJECT()),
+    'services_pricing', JSON_OBJECT()
+  ),
+  0
+)
+ON DUPLICATE KEY UPDATE `setting_key` = `setting_key`;

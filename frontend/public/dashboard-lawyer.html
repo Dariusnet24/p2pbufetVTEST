@@ -143,36 +143,18 @@
   </section>
 </main>
 
+<script src="/js/bufete-api.js"></script>
 <script>
-const API_BASE = window.location.hostname === 'localhost'
-  ? 'http://localhost:8080/api'
-  : 'https://bufete-legal-crypto.up.railway.app/api';
+const API_BASE = window.BufeteAPI.API_BASE;
 
 const state = { user: null, cases: [] };
 
-function getToken() { try { return localStorage.getItem('token'); } catch(e) { return null; } }
-function getUser() {
-  try { const r = localStorage.getItem('user'); return r ? JSON.parse(r) : null; } catch(e) { return null; }
-}
-function logout() {
-  try { localStorage.removeItem('token'); localStorage.removeItem('user'); } catch(e) {}
-  window.location.href = '/login.html';
-}
+function getToken() { return window.BufeteAPI.getToken(); }
+function getUser() { return window.BufeteAPI.getUser(); }
+function logout() { window.BufeteAPI.logout(); }
 
 async function apiFetch(path, options = {}) {
-  const token = getToken();
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {})
-    }
-  });
-  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error');
-  return data;
+  return window.BufeteAPI.request(path, options);
 }
 
 const STATUS_MAP = {
@@ -201,19 +183,19 @@ function renderCases() {
       <article class="card">
         <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem;">
           <span class="mono" style="font-size:0.75rem;color:var(--plasma);font-weight:700;">
-            ${cs.case_code}
+            ${esc(cs.case_code)}
           </span>
-          <span class="badge ${sc}">${st}</span>
+          <span class="badge ${esc(sc)}">${esc(st)}</span>
         </div>
-        <h3>${cs.title}</h3>
+        <h3>${esc(cs.title)}</h3>
         <ul class="card-meta">
-          <li><span>👤</span><span>Cliente: ${cs.client_name}</span></li>
-          <li><span>📋</span><span>${cs.case_type}</span></li>
-          <li><span>⚡</span><span>Prioridad: ${cs.priority}</span></li>
-          <li><span>📆</span><span>${new Date(cs.updated_at).toLocaleDateString('es-VE')}</span></li>
+          <li><span>👤</span><span>Cliente: ${esc(cs.client_name)}</span></li>
+          <li><span>📋</span><span>${esc(cs.case_type)}</span></li>
+          <li><span>⚡</span><span>Prioridad: ${esc(cs.priority)}</span></li>
+          <li><span>📆</span><span>${esc(new Date(cs.updated_at).toLocaleDateString('es-VE'))}</span></li>
         </ul>
         <button class="btn btn-primary" style="margin-top:1rem;width:100%;"
-          onclick="viewCase(${cs.id})">Ver expediente</button>
+          onclick="viewCase(${Number(cs.id)})">Ver expediente</button>
       </article>`;
   }).join('')}</div>`;
 }
@@ -262,10 +244,11 @@ document.addEventListener('click', () => {
   document.getElementById('userDropdownEmail').textContent = user.email;
 
   const avatarEl = document.getElementById('userAvatar');
-  if (user.avatar_url) {
-    avatarEl.innerHTML = `<img src="${user.avatar_url}" alt="avatar" />`;
+  const avatarUrl = window.BufeteAPI.mediaUrl(user.avatar_url);
+  if (avatarUrl) {
+    avatarEl.innerHTML = `<img src="${esc(avatarUrl)}" alt="avatar" />`;
   } else {
-    avatarEl.textContent = (user.full_name || user.email).charAt(0).toUpperCase();
+    avatarEl.textContent = (user.full_name || user.email || '?').charAt(0).toUpperCase();
   }
 
   loadCases();
