@@ -476,7 +476,7 @@ function renderDocuments() {
                     ? `<img class="doc-thumb" data-doc-id="${Number(d.id)}" alt="${esc(d.original_name)}" loading="lazy" style="background:#e5e7eb;">`
                     : `<div class="doc-icon">📄</div>`}
                   <div class="doc-name" title="${esc(d.original_name)}">${esc(d.original_name)}</div>
-                  <div class="doc-type">${esc(d.doc_type)}${d.legacy ? ' · histórico' : ''}</div>
+                  <div class="doc-type">${esc(d.doc_type)}</div>
                   <div class="doc-date">${esc(formatDateOnly(d.created_at))}</div>
                 </div>
               </div>

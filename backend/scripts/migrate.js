@@ -76,6 +76,17 @@ async function addIndex(conn, table, index, definition) {
   return true;
 }
 
+async function dropColumn(conn, table, column) {
+  if (!(await columnInfo(conn, table, column))) {
+    log(`= ${table}.${column} ya no existe`);
+    return false;
+  }
+  const sql = `ALTER TABLE \`${table}\` DROP COLUMN \`${column}\``;
+  log(`- ${sql}`);
+  if (!DRY_RUN) await conn.query(sql);
+  return true;
+}
+
 async function connect() {
   const base = {
     host: process.env.DB_HOST,
@@ -131,16 +142,8 @@ async function main() {
   await addIndex(conn, 'users', 'idx_users_activation_token', 'KEY `idx_users_activation_token` (`activation_token`)');
 
   // ------------------------------------------------------------------
-  // 2) documents: almacenamiento propio + compatibilidad ImgBB
+  // 2) documents: almacenamiento propio (sin ImgBB)
   // ------------------------------------------------------------------
-  const imgbbUrl = await columnInfo(conn, 'documents', 'imgbb_url');
-  if (imgbbUrl && imgbbUrl.IS_NULLABLE === 'NO') {
-    log('~ documents.imgbb_url pasa a NULL-able (documentos nuevos sin ImgBB)');
-    if (!DRY_RUN) {
-      await conn.query('ALTER TABLE `documents` MODIFY COLUMN `imgbb_url` VARCHAR(500) DEFAULT NULL');
-    }
-  }
-
   await addColumn(conn, 'documents', 'file_size_bytes', 'INT UNSIGNED DEFAULT NULL');
   await addColumn(conn, 'documents', 'storage_driver', "VARCHAR(20) DEFAULT NULL");
   await addColumn(conn, 'documents', 'storage_key', 'VARCHAR(255) DEFAULT NULL');
@@ -193,6 +196,37 @@ async function main() {
     }
   }
 
+  // 2c) Eliminar restos de ImgBB: documentos sin archivo local y columnas
+  const imgbbColumn = await columnInfo(conn, 'documents', 'imgbb_url');
+  if (imgbbColumn) {
+    const [legacyDocs] = await conn.execute(
+      `SELECT COUNT(*) AS n FROM documents
+        WHERE storage_key IS NULL AND imgbb_url IS NOT NULL`
+    );
+    if (Number(legacyDocs[0].n) > 0) {
+      log(`- Eliminando ${legacyDocs[0].n} documento(s) legado(s) sin archivo local`);
+      if (!DRY_RUN) {
+        await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+        await conn.query(
+          'DELETE FROM `documents` WHERE `storage_key` IS NULL AND `imgbb_url` IS NOT NULL'
+        );
+        await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+      }
+    }
+
+    for (const column of [
+      'imgbb_id',
+      'imgbb_url',
+      'imgbb_display_url',
+      'imgbb_delete_url',
+      'imgbb_thumb_url'
+    ]) {
+      await dropColumn(conn, 'documents', column);
+    }
+  } else {
+    log('= documents no tiene columnas de ImgBB');
+  }
+
   // ------------------------------------------------------------------
   // 3) payment_orders: estado CANCELADO + índices de referencia
   // ------------------------------------------------------------------
@@ -237,26 +271,6 @@ async function main() {
     }
   } else {
     log('= app_settings.payments ya existe');
-  }
-
-  // ------------------------------------------------------------------
-  // 5) Resumen de documentos pendientes de migrar desde ImgBB
-  // ------------------------------------------------------------------
-  const storageKeyColumn = await columnInfo(conn, 'documents', 'storage_key');
-  if (storageKeyColumn) {
-    const [pending] = await conn.execute(
-      `SELECT COUNT(*) AS n FROM documents
-        WHERE storage_key IS NULL AND imgbb_url IS NOT NULL`
-    );
-    log(
-      `Documentos históricos en ImgBB pendientes de migrar: ${pending[0].n}. ` +
-      'Ejecuta: npm run migrate:imgbb'
-    );
-  } else {
-    log(
-      '(dry-run) La columna storage_key aún no existe; el resumen de ' +
-      'documentos pendientes estará disponible tras aplicar la migración.'
-    );
   }
 
   await conn.end();

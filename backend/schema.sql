@@ -205,12 +205,6 @@ CREATE TABLE IF NOT EXISTS `documents` (
   `storage_driver` VARCHAR(20)  DEFAULT NULL,
   `storage_key`    VARCHAR(255) DEFAULT NULL,
   `sha256`         CHAR(64)     DEFAULT NULL,
-  -- Columnas heredadas de ImgBB: solo para migración de archivos antiguos.
-  `imgbb_id`       VARCHAR(80)  DEFAULT NULL,
-  `imgbb_url`      VARCHAR(500) DEFAULT NULL,
-  `imgbb_display_url` VARCHAR(500) DEFAULT NULL,
-  `imgbb_delete_url`  VARCHAR(500) DEFAULT NULL,
-  `imgbb_thumb_url`   VARCHAR(500) DEFAULT NULL,
   `is_visible_to_client` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),

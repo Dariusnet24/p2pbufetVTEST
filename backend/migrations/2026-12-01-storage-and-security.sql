@@ -32,10 +32,9 @@ ALTER TABLE `users`
   ADD INDEX `idx_users_activation_token` (`activation_token`);
 
 -- ------------------------------------------------------------------
--- 2) DOCUMENTS: storage propio; ImgBB pasa a legado
+-- 2) DOCUMENTS: almacenamiento propio (sin servicios externos)
 -- ------------------------------------------------------------------
 ALTER TABLE `documents`
-  MODIFY COLUMN `imgbb_url` VARCHAR(500) DEFAULT NULL,
   ADD COLUMN `file_size_bytes` INT UNSIGNED DEFAULT NULL,
   ADD COLUMN `storage_driver` VARCHAR(20) DEFAULT NULL,
   ADD COLUMN `storage_key` VARCHAR(255) DEFAULT NULL,

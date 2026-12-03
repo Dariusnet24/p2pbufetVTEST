@@ -147,7 +147,6 @@ function serializeDocument(doc) {
     file_size_bytes: doc.file_size_bytes || null,
     is_visible_to_client: Number(doc.is_visible_to_client) === 1,
     has_file: Boolean(doc.storage_key),
-    legacy: !doc.storage_key && Boolean(doc.imgbb_url),
     created_at: doc.created_at
   };
 }
@@ -324,9 +323,8 @@ async function moveDocument(documentId, user, newType) {
 async function openDocumentStream(doc) {
   if (!doc.storage_key) {
     throw httpError(
-      410,
-      'Este documento histórico está alojado en ImgBB y debe migrarse. ' +
-      'Ejecuta: npm run migrate:imgbb'
+      404,
+      'El archivo no está disponible en el almacenamiento del bufete.'
     );
   }
   return storage.open(doc.storage_key);

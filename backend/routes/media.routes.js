@@ -30,7 +30,7 @@ router.get('/avatar/:id', async (req, res, next) => {
     }
 
     const [rows] = await pool.execute(
-      `SELECT avatar_storage_key, avatar_url
+      `SELECT avatar_storage_key
          FROM users WHERE id = ? AND is_active = 1 LIMIT 1`,
       [id]
     );
@@ -39,13 +39,7 @@ router.get('/avatar/:id', async (req, res, next) => {
     }
 
     const key = rows[0].avatar_storage_key;
-
-    // Compatibilidad con avatares antiguos de ImgBB.
     if (!key) {
-      const legacy = rows[0].avatar_url;
-      if (legacy && /^https:\/\//i.test(legacy)) {
-        return res.redirect(302, legacy);
-      }
       return res.status(404).json({ error: 'Avatar no encontrado' });
     }
 

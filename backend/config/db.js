@@ -50,7 +50,10 @@ const baseConfig = {
   connectTimeout: Number(process.env.DB_CONNECT_TIMEOUT_MS || 10_000),
   enableKeepAlive: true,
   keepAliveInitialDelay: 0,
-  namedPlaceholders: true
+  namedPlaceholders: true,
+  // MySQL 8 usa caching_sha2_password; en redes privadas sin TLS esto permite
+  // obtener la clave pública del servidor (Railway interno).
+  allowPublicKeyRetrieval: true
 };
 
 const sslConfig = buildSslConfig();

@@ -17,7 +17,6 @@ function doc(overrides = {}) {
     case_client_id: 10,
     is_visible_to_client: 1,
     storage_key: 'documents/2026/12/abc.pdf',
-    imgbb_url: null,
     ...overrides
   };
 }
@@ -51,16 +50,13 @@ test('serializeDocument no filtra claves ni URLs de almacenamiento', () => {
     original_name: 'prueba.pdf',
     mime_type: 'application/pdf',
     storage_driver: 'local',
-    sha256: 'a'.repeat(64),
-    imgbb_url: 'https://i.ibb.co/xyz'
+    sha256: 'a'.repeat(64)
   }));
 
   const json = JSON.stringify(serialized);
   assert.equal(json.includes('storage_key'), false);
-  assert.equal(json.includes('i.ibb.co'), false);
   assert.equal(json.includes('sha256'), false);
   assert.equal(serialized.has_file, true);
-  assert.equal(serialized.legacy, false);
 });
 
 test.after(async () => {

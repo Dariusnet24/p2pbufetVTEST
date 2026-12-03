@@ -30,13 +30,10 @@ function serializeUser(row) {
   const out = {};
   for (const field of PUBLIC_FIELDS) out[field] = row[field];
 
-  if (row.avatar_storage_key) {
-    // URL firmada y caducable; el archivo no es público.
-    out.avatar_url = signMediaUrl('avatar', row.id).url;
-  } else {
-    // Compatibilidad con avatares antiguos alojados en ImgBB.
-    out.avatar_url = row.avatar_url || null;
-  }
+  // Solo se sirven avatares del almacenamiento propio mediante URL firmada.
+  out.avatar_url = row.avatar_storage_key
+    ? signMediaUrl('avatar', row.id).url
+    : null;
 
   return out;
 }
