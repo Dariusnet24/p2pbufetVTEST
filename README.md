@@ -26,6 +26,7 @@ desplegado en **Railway**.
 - **[Flujo de pagos y comprobantes](docs/FLUJO-PAGOS.md)** — diagnóstico del error de validación y nuevo contrato de la API.
 - **[Auditoría de seguridad y aislamiento](docs/AUDITORIA-SEGURIDAD.md)** — hallazgos, correcciones y riesgos residuales (OWASP Top 10).
 - **[Despliegue y migración](docs/DESPLIEGUE-Y-MIGRACION.md)** — orden exacto de pasos, variables y checklist de verificación.
+- **[Dominio, DNS y Aztlan TI](docs/DOMINIO-Y-DNS.md)** — por qué aparece el sitio por defecto de Hostinger y cómo diagnosticar caché/DNS.
 - **[Variables de entorno](backend/.env.example)** — plantilla completa.
 
 ## Estructura

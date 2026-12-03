@@ -235,3 +235,41 @@ Si algo falla, revisa `request_id` en la respuesta y búscalo en los logs.
 - `trust proxy` ya está configurado (`TRUST_PROXY=1`).
 - El healthcheck de Railway es `/api/health` (siempre 200 mientras Express
   responda). `/api/health/ready` devuelve 503 si BD o storage fallan.
+
+---
+
+## 11. Errores comunes después del despliegue
+
+### Login devuelve 500 y `/api/health` muestra `"db":"down"`
+
+Casi siempre es la conexión a MySQL, no el login. Revisa los logs del backend:
+si aparece `HANDSHAKE_NO_SSL_SUPPORT` o `Server does not support secure
+connection`, el proveedor de la BD dejó de aceptar SSL aunque `DB_SSL=true`.
+
+- Desde v3.0 el backend reintenta **sin SSL** si `DB_SSL_FALLBACK=true`
+  (valor por defecto) y registra una advertencia.
+- Si no quieres permitir la caída a sin cifrar, pon `DB_SSL_FALLBACK=false` y
+  corrige el SSL en el proveedor.
+- También puedes poner `DB_SSL=false` explícitamente mientras el proveedor
+  restablece SSL.
+
+### Login devuelve `401 TOTP_REQUIRED`
+
+La cuenta tiene 2FA activo. Introduce el código de 6 dígitos de la app
+autenticadora. Si se perdió el dispositivo, un administrador debe desactivar
+2FA en la BD (`UPDATE users SET totp_enabled=0, totp_secret=NULL WHERE id=?`)
+o usar el flujo de recuperación que definas.
+
+### Login devuelve `401 Credenciales inválidas`
+
+- Email/contraseña incorrectos, o
+- la cuenta tiene `is_active = 0` (pendiente de activación/aprobación de pago).
+  El administrador puede activarla desde el panel o con
+  `UPDATE users SET is_active=1 WHERE id=?`.
+
+### El dominio muestra otro sitio (Aztlan TI) o una página de Hostinger
+
+Ver [DOMINIO-Y-DNS.md](DOMINIO-Y-DNS.md): el apex está en Hostinger solo como
+redirección a `www` (Railway). Aztlan TI es el sitio por defecto del servidor
+compartido y aparece cuando la petición no coincide con el vhost del dominio
+(IP directa, vista previa, DNS/caché antigua).
