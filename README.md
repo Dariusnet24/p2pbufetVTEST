@@ -28,6 +28,7 @@ desplegado en **Railway**.
 - **[Auditoría de seguridad y aislamiento](docs/AUDITORIA-SEGURIDAD.md)** — hallazgos, correcciones y riesgos residuales (OWASP Top 10).
 - **[Despliegue y migración](docs/DESPLIEGUE-Y-MIGRACION.md)** — orden exacto de pasos, variables y checklist de verificación.
 - **[Dominio, DNS y Aztlan TI](docs/DOMINIO-Y-DNS.md)** — por qué aparece el sitio por defecto de Hostinger y cómo diagnosticar caché/DNS.
+- **[Casos: archivar, borrar y cuota](docs/CASOS-Y-CUOTA.md)** — botones de admin, borrado total y límites de MB por expediente.
 - **[Variables de entorno](backend/.env.example)** — plantilla completa.
 
 ## Estructura
