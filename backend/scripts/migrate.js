@@ -128,6 +128,16 @@ async function main() {
   }
 
   // ------------------------------------------------------------------
+  // 0) cases: cuota de almacenamiento por expediente
+  // ------------------------------------------------------------------
+  await addColumn(
+    conn,
+    'cases',
+    'storage_limit_mb',
+    'INT UNSIGNED NOT NULL DEFAULT 100'
+  );
+
+  // ------------------------------------------------------------------
   // 1) users: perfil, avatar propio, revocación de sesiones, activación
   // ------------------------------------------------------------------
   await addColumn(conn, 'users', 'birth_date', 'DATE DEFAULT NULL');

@@ -669,14 +669,61 @@ function renderAddUpdateForm() {
     </div>`;
 }
 
+function renderStorageInfo(c) {
+  const used = Number(c.storage_used_mb || 0);
+  const limit = Number(c.storage_limit_mb || 100);
+  const percent = Number(c.storage_percent || 0);
+  const isAdmin = state.user.role === 'admin';
+  const barColor = percent >= 90 ? 'var(--danger)' : percent >= 70 ? 'var(--amber)' : 'var(--neon)';
+  const archived = c.status === 'ARCHIVADO';
+
+  return `<div class="card">
+      <h2>💾 Almacenamiento del caso</h2>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;">
+        <div class="mono" style="font-size:0.8rem;color:var(--text-muted);">
+          ${used.toFixed(2)} MB de ${limit} MB
+        </div>
+        <div class="mono" style="font-size:0.75rem;color:${barColor};font-weight:700;">${percent}%</div>
+      </div>
+      <div style="height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-top:0.5rem;">
+        <div style="height:100%;width:${Math.min(100, percent)}%;background:${barColor};border-radius:999px;transition:width .3s;"></div>
+      </div>
+      <div class="mono" style="font-size:0.7rem;color:var(--text-muted);margin-top:0.4rem;">
+        Disponible: ${Math.max(0, limit - used).toFixed(2)} MB
+      </div>
+      ${isAdmin ? `
+        <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.85rem;">
+          <button class="btn btn-ghost" style="font-size:0.7rem;" onclick="changeCaseLimit()">⚙️ Cambiar límite (MB)</button>
+          <button class="btn" style="font-size:0.7rem;background:var(--amber);color:#000;font-weight:700;" onclick="archiveCase()" ${archived ? 'disabled' : ''}>📦 ${archived ? 'Caso archivado' : 'Archivar caso'}</button>
+          <button class="btn btn-danger" style="font-size:0.7rem;background:var(--danger);color:white;" onclick="deleteCase()">🗑️ Borrar caso y toda su data</button>
+        </div>
+      ` : ''}
+    </div>`;
+}
+
 function renderUploadZone() {
+  const c = state.caseData || {};
+  const used = Number(c.storage_used_mb || 0);
+  const limit = Number(c.storage_limit_mb || 100);
+  const closed = ['ARCHIVADO', 'CONCLUIDO'].includes(c.status);
+  const canUpload = !(closed && state.user.role !== 'admin');
+
+  if (!canUpload) {
+    return `<div class="card"><h2>⬆️ Subir documento</h2>
+      <div class="empty">Este expediente está ${esc(c.status === 'ARCHIVADO' ? 'archivado' : 'concluido')} y no admite nuevos documentos.</div>
+    </div>`;
+  }
+
   return `<div class="card"><h2>⬆️ Subir documento</h2>
+      <div class="mono" style="font-size:0.72rem;color:var(--text-muted);margin-bottom:0.6rem;">
+        Cuota del caso: ${used.toFixed(2)} / ${limit} MB
+      </div>
       <form id="uploadForm">
         <select id="uploadDocType" style="width:100%;padding:0.75rem;margin-bottom:0.75rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-family:inherit;">
           <option value="CITACION_CICPC">Citación CICPC</option><option value="CITACION_FISCALIA">Citación Fiscalía</option><option value="COMPROBANTE_BANCARIO">Comprobante bancario</option><option value="EVIDENCIA_P2P">Evidencia P2P/OTC</option><option value="PRUEBA_CLIENTE">Prueba del cliente</option><option value="DOCUMENTO_ABOGADO">Documento del abogado</option><option value="CONTRATO">Contrato</option><option value="NDA">NDA</option><option value="OTRO">Otro</option>
         </select>
         <label class="upload-zone" for="uploadFile">
-          <div style="font-size:2rem;margin-bottom:0.5rem;">📎</div><div style="font-weight:600;margin-bottom:0.25rem;">Selecciona o arrastra un archivo</div><div class="mono" style="font-size:0.75rem;color:var(--text-muted);">PNG, JPG, WEBP, PDF · máx 10MB</div>
+          <div style="font-size:2rem;margin-bottom:0.5rem;">📎</div><div style="font-weight:600;margin-bottom:0.25rem;">Selecciona o arrastra un archivo</div><div class="mono" style="font-size:0.75rem;color:var(--text-muted);">PNG, JPG, WEBP, PDF · máx 10 MB</div>
           <input type="file" id="uploadFile" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" /><div id="uploadFileName" class="mono" style="font-size:0.75rem;margin-top:0.75rem;color:var(--neon);"></div>
         </label>
         <button type="submit" class="btn btn-primary" id="uploadBtn" style="width:100%;margin-top:0.75rem;">▸ Subir a la bóveda</button>
@@ -707,6 +754,7 @@ function renderFull() {
       </div>
       <div>
         ${renderClientInfo(c)}
+        ${renderStorageInfo(c)}
         ${renderLawyers()}
         ${renderAppointments()}
         ${renderPayments()}
@@ -782,6 +830,66 @@ window.openDocument = (url, mime) => {
 };
 window.closeImgModal = () => { document.getElementById('imgModal').classList.remove('show'); };
 document.getElementById('imgModal').addEventListener('click', (e) => { if (e.target.id === 'imgModal') closeImgModal(); });
+
+// --- Acciones de administrador sobre el expediente ---
+window.changeCaseLimit = async () => {
+  const current = Number(state.caseData && state.caseData.storage_limit_mb) || 100;
+  const raw = prompt(
+    `Límite de almacenamiento del caso en MB (1 a 10240).\nActual: ${current} MB`,
+    String(current)
+  );
+  if (raw === null) return;
+
+  const limit = Number(raw);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 10240) {
+    alert('Introduce un número entero entre 1 y 10240 MB.');
+    return;
+  }
+
+  try {
+    const res = await apiFetch(`/admin/cases/${state.caseId}/storage-limit`, {
+      method: 'PATCH',
+      body: JSON.stringify({ limit_mb: limit })
+    });
+    showOk(`Límite actualizado a ${res.storage.limit_mb} MB`);
+    await loadCase();
+  } catch (err) {
+    showErr(err.message);
+  }
+};
+
+window.archiveCase = async () => {
+  if (!confirm('¿Archivar este expediente? Quedará en solo lectura para el cliente y los abogados.')) return;
+  try {
+    await apiFetch(`/admin/cases/${state.caseId}/archive`, { method: 'PATCH' });
+    showOk('Expediente archivado');
+    await loadCase();
+  } catch (err) {
+    showErr(err.message);
+  }
+};
+
+window.deleteCase = async () => {
+  const code = state.caseData ? state.caseData.case_code : '';
+  const expected = `BORRAR ${code}`;
+  const answer = prompt(
+    'Esto eliminará DEFINITIVAMENTE el expediente, sus documentos, citas, pagos y bitácora.\n' +
+    `Para confirmar escribe: ${expected}`
+  );
+  if (answer === null) return;
+  if (answer.trim() !== expected) {
+    alert('Confirmación incorrecta. No se borró nada.');
+    return;
+  }
+
+  try {
+    await apiFetch(`/admin/cases/${state.caseId}`, { method: 'DELETE' });
+    alert('Expediente eliminado definitivamente.');
+    window.location.href = '/dashboard-admin.html';
+  } catch (err) {
+    showErr(err.message);
+  }
+};
 
 // --- Reportar pago (cliente) ---
 let currentPayOrderId = null;

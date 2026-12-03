@@ -416,6 +416,50 @@ window.submitCreateUser = async function(e) {
 
 window.toggleUser = async function(id) { if (!confirm('¿Cambiar estado?')) return; try { await apiFetch(`/admin/users/${Number(id)}/toggle`, { method: 'PATCH' }); loadAll(); } catch (e) { alert(e.message); } };
 
+window.changeCaseLimit = async function(caseId, current) {
+  const raw = prompt(`Límite de almacenamiento del expediente en MB (1 a 10240).\nActual: ${current} MB`, String(current));
+  if (raw === null) return;
+  const limit = Number(raw);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 10240) {
+    alert('Introduce un número entero entre 1 y 10240 MB.');
+    return;
+  }
+  try {
+    await apiFetch(`/admin/cases/${Number(caseId)}/storage-limit`, {
+      method: 'PATCH',
+      body: JSON.stringify({ limit_mb: limit })
+    });
+    alert(`Límite actualizado a ${limit} MB.`);
+    loadAll();
+  } catch (e) { alert(e.message); }
+};
+
+window.archiveCase = async function(caseId, code) {
+  if (!confirm(`¿Archivar el expediente ${code}?\nQuedará en solo lectura para el cliente y los abogados.`)) return;
+  try {
+    await apiFetch(`/admin/cases/${Number(caseId)}/archive`, { method: 'PATCH' });
+    loadAll();
+  } catch (e) { alert(e.message); }
+};
+
+window.deleteCase = async function(caseId, code) {
+  const expected = `BORRAR ${code}`;
+  const answer = prompt(
+    'Esto borrará DEFINITIVAMENTE el expediente, sus documentos, citas, pagos y bitácora.\n' +
+    `Para confirmar escribe: ${expected}`
+  );
+  if (answer === null) return;
+  if (answer.trim() !== expected) {
+    alert('Confirmación incorrecta. No se borró nada.');
+    return;
+  }
+  try {
+    const res = await apiFetch(`/admin/cases/${Number(caseId)}`, { method: 'DELETE' });
+    alert(`Expediente ${res.case_code} eliminado (${res.documents_deleted} documento(s)).`);
+    loadAll();
+  } catch (e) { alert(e.message); }
+};
+
 window.viewProof = (documentId) => window.BufeteAPI.openDocumentById(documentId);
 
 window.reviewOrder = async function(orderId, approve) {
@@ -481,11 +525,15 @@ function renderCases() {
         <li><span>📋</span><span>${esc(cs.case_type)}</span></li>
         <li><span>⚡</span><span>Prioridad: ${esc(cs.priority)}</span></li>
         <li><span>👨‍⚖️</span><span>Abogados: ${esc(cs.lawyers_count || 0)}</span></li>
+        <li><span>💾</span><span>${(Number(cs.storage_used_bytes || 0) / 1048576).toFixed(1)} / ${esc(cs.storage_limit_mb || 100)} MB</span></li>
       </ul>
       <div style="margin-top:1rem;display:flex;flex-wrap:wrap;gap:0.25rem;">
         <button onclick="guardarYAbrirCaso(${Number(cs.id)})" class="btn btn-primary">Ver</button>
         <button class="btn btn-warn" onclick="openAssignModal(${Number(cs.id)})">Asignar abogado</button>
         <button class="btn btn-ghost" onclick="openStatusModal(${Number(cs.id)})">Cambiar estado</button>
+        <button class="btn btn-ghost" onclick="changeCaseLimit(${Number(cs.id)}, ${Number(cs.storage_limit_mb || 100)})">⚙️ Límite MB</button>
+        <button class="btn btn-warn" onclick="archiveCase(${Number(cs.id)}, '${esc(cs.case_code)}')" ${cs.status === 'ARCHIVADO' ? 'disabled' : ''}>📦 Archivar</button>
+        <button class="btn btn-danger" onclick="deleteCase(${Number(cs.id)}, '${esc(cs.case_code)}')">🗑️ Borrar</button>
       </div>
     </article>`;
   }).join('')}</div>`;

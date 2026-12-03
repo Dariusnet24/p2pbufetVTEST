@@ -1,6 +1,8 @@
 // backend/controllers/admin.controller.js
 const { pool } = require('../config/db');
 const settings = require('../services/settings.service');
+const caseSvc = require('../services/case.service');
+const quotaSvc = require('../services/storageQuota.service');
 const { hashPassword } = require('../services/auth.service');
 const { body, validationResult } = require('express-validator');
 const { cleanText } = require('../utils/sanitize');
@@ -141,6 +143,64 @@ async function toggleUserActive(req, res, next) {
   }
 }
 
+// ------------------------------------------------------------------
+// Administración de expedientes
+// ------------------------------------------------------------------
+async function deleteCase(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'ID de expediente inválido' });
+    }
+
+    const result = await caseSvc.deleteCase(id, req.user.id);
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function archiveCase(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'ID de expediente inválido' });
+    }
+
+    const result = await caseSvc.updateCaseStatus({
+      caseId: id,
+      newStatus: 'ARCHIVADO',
+      adminId: req.user.id
+    });
+
+    return res.json({ success: true, archived: true, ...result });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function setCaseStorageLimit(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'ID de expediente inválido' });
+    }
+
+    const raw = req.body.limit_mb ?? req.body.storage_limit_mb;
+    const limit = Number(raw);
+    const usage = await quotaSvc.setCaseLimit(id, limit);
+
+    logger.info(
+      { adminId: req.user.id, caseId: id, limitMb: usage.limit_mb },
+      'Límite de almacenamiento de expediente actualizado'
+    );
+
+    return res.json({ success: true, storage: usage });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function listSettings(_req, res, next) {
   try {
     const data = await settings.listSettings();
@@ -249,6 +309,9 @@ module.exports = {
   listLawyers,
   createUser,
   toggleUserActive,
+  deleteCase,
+  archiveCase,
+  setCaseStorageLimit,
   listSettings,
   getSetting,
   upsertSetting,

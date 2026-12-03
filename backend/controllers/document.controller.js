@@ -4,6 +4,7 @@
 
 const { pool } = require('../config/db');
 const docSvc = require('../services/document.service');
+const quotaSvc = require('../services/storageQuota.service');
 const { ALLOWED_MIME } = require('../config/storage');
 const { cleanText } = require('../utils/sanitize');
 const logger = require('../utils/logger');
@@ -16,6 +17,25 @@ async function upload(req, res, next) {
     if (!req.case) {
       return res.status(400).json({ error: 'Expediente no válido' });
     }
+
+    // Un expediente archivado/concluido es de solo lectura para el cliente y
+    // los abogados. El admin puede seguir subiendo soporte.
+    if (
+      req.user.role !== 'admin' &&
+      ['ARCHIVADO', 'CONCLUIDO'].includes(req.case.status)
+    ) {
+      return res.status(409).json({
+        error: 'El expediente está archivado o concluido; no admite nuevos documentos.',
+        code: 'CASE_CLOSED'
+      });
+    }
+
+    // Cuota de almacenamiento del expediente (el admin no tiene tope).
+    const storage = await quotaSvc.assertCanStore({
+      caseId: req.case.id,
+      bytes: req.file.size,
+      role: req.user.role
+    });
 
     const doc = await docSvc.createDocument({
       buffer: req.file.buffer,
@@ -47,7 +67,11 @@ async function upload(req, res, next) {
       'Documento subido'
     );
 
-    return res.status(201).json({ success: true, document: doc });
+    return res.status(201).json({
+      success: true,
+      document: doc,
+      storage: await quotaSvc.getCaseUsage(req.case.id)
+    });
   } catch (err) {
     return next(err);
   }

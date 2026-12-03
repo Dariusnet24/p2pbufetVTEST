@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS `cases` (
                      'ARCHIVADO'
                    ) NOT NULL DEFAULT 'PENDIENTE_ASIGNACION',
   `is_classified`  TINYINT(1) NOT NULL DEFAULT 1,
+  `storage_limit_mb` INT UNSIGNED NOT NULL DEFAULT 100,
   `opened_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `closed_at`      DATETIME DEFAULT NULL,
   `created_at`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

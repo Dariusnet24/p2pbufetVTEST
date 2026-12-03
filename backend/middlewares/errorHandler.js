@@ -89,6 +89,7 @@ function errorHandler(err, req, res, _next) {
 
   const payload = { error: publicMessage, request_id: requestId };
   if (code && status < 500) payload.code = code;
+  if (err.details && status < 500) payload.details = err.details;
   if (Array.isArray(err.errors)) payload.details = err.errors;
 
   res.status(status).json(payload);

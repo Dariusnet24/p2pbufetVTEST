@@ -8,6 +8,11 @@ router.use(auth, requireRole('admin'));
 
 router.get('/metrics', ctrl.metrics);
 
+// Expedientes: borrado definitivo, archivado y cuota de almacenamiento
+router.delete('/cases/:id', ctrl.deleteCase);
+router.patch('/cases/:id/archive', ctrl.archiveCase);
+router.patch('/cases/:id/storage-limit', ctrl.setCaseStorageLimit);
+
 router.get('/users', ctrl.listUsers);
 router.get('/lawyers', ctrl.listLawyers);
 router.post('/users', ctrl.createUserValidators, ctrl.createUser);

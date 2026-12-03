@@ -3,6 +3,9 @@ const { pool } = require('../config/db');
 const { cleanText } = require('../utils/sanitize');
 const { signMediaUrl } = require('../utils/signedUrl');
 const docSvc = require('./document.service');
+const storage = require('./storage');
+const quotaSvc = require('./storageQuota.service');
+const logger = require('../utils/logger');
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -47,8 +50,12 @@ async function createCase({ clientId, title, description, caseType, priority = '
 async function listCases(scope) {
   const sql = `
     SELECT c.id, c.case_code, c.title, c.case_type, c.priority, c.status,
-           c.opened_at, c.updated_at,
+           c.storage_limit_mb, c.opened_at, c.updated_at,
            cl.full_name AS client_name, cl.email AS client_email,
+           COALESCE((
+             SELECT SUM(COALESCE(d.file_size_bytes, d.file_size_kb * 1024, 0))
+               FROM documents d WHERE d.case_id = c.id
+           ), 0) AS storage_used_bytes,
            (SELECT COUNT(*) FROM case_lawyer_access cla
              WHERE cla.case_id = c.id AND cla.is_active = 1) AS lawyers_count
       FROM cases c
@@ -190,6 +197,85 @@ async function updateCaseStatus({ caseId, newStatus, adminId }) {
 }
 
 /**
+ * Borrado definitivo de un expediente y toda su data relacionada.
+ * Solo se invoca desde una ruta de administrador.
+ * Los archivos del storage se eliminan después del commit; si uno falla,
+ * se registra pero no se revierte la base de datos.
+ */
+async function deleteCase(caseId, adminId) {
+  const id = Number(caseId);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw httpError(400, 'ID de expediente inválido');
+  }
+
+  const conn = await pool.getConnection();
+  let caseRow = null;
+  let documents = [];
+
+  try {
+    await conn.beginTransaction();
+
+    const [caseRows] = await conn.execute(
+      `SELECT id, case_code, client_id FROM cases WHERE id = ? FOR UPDATE`,
+      [id]
+    );
+    if (!caseRows.length) throw httpError(404, 'Expediente no encontrado');
+    caseRow = caseRows[0];
+
+    const [docs] = await conn.execute(
+      `SELECT id, storage_key FROM documents WHERE case_id = ?`,
+      [id]
+    );
+    documents = docs;
+
+    // Orden explícito por claves foráneas.
+    await conn.execute(`DELETE FROM payment_orders WHERE case_id = ?`, [id]);
+    await conn.execute(
+      `UPDATE payment_orders
+          SET proof_document_id = NULL
+        WHERE proof_document_id IN (SELECT id FROM documents WHERE case_id = ?)`,
+      [id]
+    );
+    await conn.execute(`DELETE FROM documents WHERE case_id = ?`, [id]);
+    await conn.execute(`DELETE FROM case_updates WHERE case_id = ?`, [id]);
+    await conn.execute(`DELETE FROM appointments WHERE case_id = ?`, [id]);
+    await conn.execute(`DELETE FROM case_lawyer_access WHERE case_id = ?`, [id]);
+    await conn.execute(`DELETE FROM cases WHERE id = ?`, [id]);
+
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    conn.release();
+  }
+
+  // Limpieza best-effort de archivos (fuera de la transacción).
+  for (const doc of documents) {
+    if (doc.storage_key) {
+      await storage.remove(doc.storage_key).catch(() => {});
+    }
+  }
+
+  logger.warn(
+    {
+      caseId: id,
+      caseCode: caseRow.case_code,
+      adminId,
+      documentsDeleted: documents.length
+    },
+    'Expediente eliminado definitivamente'
+  );
+
+  return {
+    deleted: true,
+    case_id: id,
+    case_code: caseRow.case_code,
+    documents_deleted: documents.length
+  };
+}
+
+/**
  * Detalle completo del expediente. Solo devuelve metadatos de documentos
  * (nunca storage_key ni URLs públicas).
  */
@@ -206,6 +292,13 @@ async function getCaseFullDetail(caseId, requester) {
   );
   if (!caseRows.length) throw httpError(404, 'Caso no encontrado');
   const caseRow = caseRows[0];
+
+  const usage = await quotaSvc.getCaseUsage(caseId);
+  caseRow.storage_limit_mb = usage.limit_mb;
+  caseRow.storage_used_bytes = usage.used_bytes;
+  caseRow.storage_used_mb = usage.used_mb;
+  caseRow.storage_remaining_mb = usage.remaining_mb;
+  caseRow.storage_percent = usage.percent;
 
   caseRow.client_avatar_url = caseRow.client_avatar_key
     ? signMediaUrl('avatar', caseRow.client_id).url
@@ -296,5 +389,6 @@ module.exports = {
   revokeLawyer,
   listAssignedLawyers,
   updateCaseStatus,
+  deleteCase,
   getCaseFullDetail
 };

@@ -17,6 +17,12 @@
 USE `p2pburot`;
 
 -- ------------------------------------------------------------------
+-- 0) CASES: límite de almacenamiento por expediente
+-- ------------------------------------------------------------------
+ALTER TABLE `cases`
+  ADD COLUMN `storage_limit_mb` INT UNSIGNED NOT NULL DEFAULT 100;
+
+-- ------------------------------------------------------------------
 -- 1) USERS: perfil, avatar propio, revocación de sesiones, activación
 -- ------------------------------------------------------------------
 ALTER TABLE `users`
