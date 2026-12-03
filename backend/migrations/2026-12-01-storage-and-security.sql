@@ -43,6 +43,17 @@ ALTER TABLE `documents`
   ADD UNIQUE KEY `uq_docs_storage_key` (`storage_key`),
   ADD KEY `idx_docs_storage_driver` (`storage_driver`);
 
+-- 2b) Completar el ENUM de doc_type (algunas BD antiguas no tienen
+--     PRUEBA_CLIENTE / DOCUMENTO_ABOGADO y MySQL guarda '' en silencio).
+ALTER TABLE `documents`
+  MODIFY COLUMN `doc_type` ENUM(
+    'CITACION_CICPC','CITACION_FISCALIA','COMPROBANTE_BANCARIO',
+    'CONTRATO','NDA','ESCRITO','EVIDENCIA_P2P','PRUEBA_CLIENTE',
+    'DOCUMENTO_ABOGADO','OTRO'
+  ) NOT NULL DEFAULT 'OTRO';
+
+UPDATE `documents` SET `doc_type` = 'OTRO' WHERE `doc_type` = '';
+
 -- ------------------------------------------------------------------
 -- 3) PAYMENT_ORDERS: estado CANCELADO + índices
 -- ------------------------------------------------------------------

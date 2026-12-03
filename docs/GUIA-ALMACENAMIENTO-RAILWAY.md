@@ -288,6 +288,14 @@ El script:
 Los documentos históricos que no se hayan migrado responden `410 Gone` con un
 mensaje que indica ejecutar el script.
 
+> Un archivo subido **antes** de desplegar la v3 se guardó en ImgBB, no en
+> Railway: su fila tiene `imgbb_url` y `storage_key = NULL`. Que ayer se viera
+> no significa que estuviera en el volumen; se veía con la URL pública de
+> ImgBB desde el frontend antiguo. La descarga autenticada nueva (`/documents/:id/download`)
+> rechaza esos registros con `410` hasta migrarlos. Si son imágenes de prueba y
+> no las necesitas, puedes borrar esos documentos (`DELETE /api/documents/:id`
+> con un usuario autorizado) en lugar de migrarlos.
+
 > ImgBB nunca almacenó PDFs: si un PDF “se subió” antes, en realidad falló.
 > Los clientes deben volver a subirlo (la nueva bóveda ya acepta PDF).
 

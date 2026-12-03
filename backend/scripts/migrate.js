@@ -76,17 +76,36 @@ async function addIndex(conn, table, index, definition) {
   return true;
 }
 
-async function main() {
-  const conn = await mysql.createConnection({
+async function connect() {
+  const base = {
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
-    ssl: sslConfig(),
     multipleStatements: false,
-    timezone: 'Z'
-  });
+    timezone: 'Z',
+    connectTimeout: 15000
+  };
+
+  const ssl = sslConfig();
+  if (!ssl) return mysql.createConnection(base);
+
+  try {
+    return await mysql.createConnection({ ...base, ssl });
+  } catch (err) {
+    const noSsl =
+      err.code === 'HANDSHAKE_NO_SSL_SUPPORT' ||
+      /does not support secure connection/i.test(err.message || '');
+    if (!noSsl) throw err;
+
+    log('⚠️ MySQL no soporta SSL; se conecta sin cifrar para la migración');
+    return mysql.createConnection(base);
+  }
+}
+
+async function main() {
+  const conn = await connect();
 
   log(`Conectado a ${process.env.DB_HOST}/${process.env.DB_NAME}`);
 
@@ -128,6 +147,51 @@ async function main() {
   await addColumn(conn, 'documents', 'sha256', 'CHAR(64) DEFAULT NULL');
   await addIndex(conn, 'documents', 'uq_docs_storage_key', 'UNIQUE KEY `uq_docs_storage_key` (`storage_key`)');
   await addIndex(conn, 'documents', 'idx_docs_storage_driver', 'KEY `idx_docs_storage_driver` (`storage_driver`)');
+
+  // 2b) documents.doc_type: el ENUM de producción puede ser antiguo y no
+  // incluir PRUEBA_CLIENTE / DOCUMENTO_ABOGADO. MySQL guarda '' en silencio
+  // para valores no permitidos, rompiendo las carpetas de la bóveda.
+  const REQUIRED_DOC_TYPES = [
+    'CITACION_CICPC',
+    'CITACION_FISCALIA',
+    'COMPROBANTE_BANCARIO',
+    'CONTRATO',
+    'NDA',
+    'ESCRITO',
+    'EVIDENCIA_P2P',
+    'PRUEBA_CLIENTE',
+    'DOCUMENTO_ABOGADO',
+    'OTRO'
+  ];
+  const docTypeInfo = await columnInfo(conn, 'documents', 'doc_type');
+  if (docTypeInfo) {
+    const missing = REQUIRED_DOC_TYPES.filter(
+      (value) => !String(docTypeInfo.COLUMN_TYPE).includes(`'${value}'`)
+    );
+
+    if (missing.length) {
+      log(`~ documents.doc_type añade valores: ${missing.join(', ')}`);
+      if (!DRY_RUN) {
+        await conn.query(
+          "ALTER TABLE `documents` MODIFY COLUMN `doc_type` ENUM(" +
+          REQUIRED_DOC_TYPES.map((v) => `'${v}'`).join(',') +
+          ") NOT NULL DEFAULT 'OTRO'"
+        );
+      }
+    } else {
+      log('= documents.doc_type ya tiene todos los valores');
+    }
+
+    const [emptyTypes] = await conn.execute(
+      "SELECT COUNT(*) AS n FROM documents WHERE doc_type = ''"
+    );
+    if (Number(emptyTypes[0].n) > 0) {
+      log(`~ ${emptyTypes[0].n} documento(s) con doc_type vacío -> OTRO`);
+      if (!DRY_RUN) {
+        await conn.query("UPDATE `documents` SET `doc_type` = 'OTRO' WHERE `doc_type` = ''");
+      }
+    }
+  }
 
   // ------------------------------------------------------------------
   // 3) payment_orders: estado CANCELADO + índices de referencia
