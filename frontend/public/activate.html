@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>BUFETE_CRIPTO · Activar Cuenta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f5f7fa; --surface: #fff; --border: #d8dee9;
+      --text: #0a0a0a; --text-muted: #5a6473; --neon: #00a878;
+      --plasma: #7c3aed; --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex;
+      align-items: center; justify-content: center;
+      background: var(--bg); color: var(--text);
+      font-family: 'Space Grotesk', sans-serif; padding: 2rem;
+    }
+    .card {
+      background: white; max-width: 560px; width: 100%;
+      border-radius: 16px; padding: 2.5rem;
+      box-shadow: 0 20px 60px rgba(0,168,120,0.1);
+      border: 1px solid var(--border);
+    }
+    h1 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+    .subtitle {
+      color: var(--text-muted); font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem; margin-bottom: 2rem;
+    }
+    .field { margin-bottom: 1.25rem; }
+    .field label {
+      display: block; font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem; text-transform: uppercase;
+      margin-bottom: 0.5rem; font-weight: 600;
+    }
+    .field input {
+      width: 100%; padding: 0.9rem; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 8px;
+      font-size: 1rem; font-family: inherit;
+    }
+    .field input:focus {
+      outline: none; border-color: var(--neon);
+      box-shadow: 0 0 0 3px rgba(0,168,120,0.15);
+    }
+    .btn {
+      width: 100%; padding: 1rem; border: none;
+      border-radius: 8px; font-family: 'IBM Plex Mono', monospace;
+      font-weight: 700; font-size: 0.85rem;
+      text-transform: uppercase; cursor: pointer;
+      letter-spacing: 0.1em; transition: all 0.2s;
+    }
+    .btn-primary {
+      background: var(--neon); color: white;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: #009468; transform: translateY(-1px);
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .alert {
+      padding: 1rem 1.25rem; border-radius: 8px;
+      margin-bottom: 1rem; font-size: 0.9rem; display: none;
+    }
+    .alert.show { display: block; }
+    .alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .alert-ok { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+    .payment-box {
+      background: #fef9e7; border: 1px solid #fde68a;
+      border-radius: 12px; padding: 1.25rem; margin-top: 1.5rem;
+    }
+    .payment-box h3 {
+      margin: 0 0 1rem; font-size: 1rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .payment-row {
+      display: flex; justify-content: space-between;
+      padding: 0.5rem 0; border-bottom: 1px dashed #fde68a;
+      font-size: 0.9rem;
+    }
+    .payment-row:last-child { border-bottom: none; }
+    .payment-row strong { color: #92400e; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="card" id="mainCard">
+  <h1 id="pageTitle">Activando tu cuenta</h1>
+  <p class="subtitle" id="pageSubtitle">// Verificando token...</p>
+
+  <div id="alertError" class="alert alert-error"></div>
+  <div id="alertOk" class="alert alert-ok"></div>
+
+  <form id="passwordForm" class="hidden">
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="emailDisplay" disabled />
+    </div>
+    <div class="field">
+      <label>Nueva contraseña (mín. 10 caracteres)</label>
+      <input type="password" id="newPassword" required minlength="10" />
+    </div>
+    <div class="field">
+      <label>Confirmar contraseña</label>
+      <input type="password" id="confirmPassword" required minlength="10" />
+    </div>
+    <button type="submit" class="btn btn-primary" id="passwordBtn">
+      🔒 Establecer contraseña
+    </button>
+  </form>
+
+  <div id="successMessage" class="hidden">
+    <div class="payment-box" style="background: #eff6ff; border-color: #bfdbfe; margin-top: 1.5rem;">
+      <h3 style="color: #1e40af;">⏳ Tu caso está en revisión</h3>
+      <p style="color: #1e40af; font-size: 0.9rem; line-height: 1.5;">
+        Hemos recibido tu solicitud con éxito. Nuestro equipo legal está evaluando tu caso.<br><br>
+        <strong>Tiempo de respuesta:</strong> Recibirás una notificación en un lapso de <strong>1 a 48 horas</strong>.<br><br>
+        <strong>Activación de cuenta:</strong> Tu cuenta será activada automáticamente una vez que un abogado haya tomado tu caso .
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = window.location.hostname === 'localhost'
+  ? 'http://localhost:8080/api'
+  : 'https://bufete-legal-crypto.up.railway.app/api';
+
+const params = new URLSearchParams(window.location.search);
+// 🔥 LÓGICA CLAVE: Lee el token de la URL, o si Railway lo borró, del localStorage
+let token = params.get('token');
+
+if (!token) {
+  token = localStorage.getItem('activation_token');
+}
+
+let currentUser = null;
+let currentOrder = null;
+
+function showError(msg) {
+  const a = document.getElementById('alertError');
+  a.textContent = '⚠ ' + msg; a.classList.add('show');
+}
+function showOk(msg) {
+  const a = document.getElementById('alertOk');
+  a.textContent = '✅ ' + msg; a.classList.add('show');
+}
+function hideAlerts() {
+  document.getElementById('alertError').classList.remove('show');
+  document.getElementById('alertOk').classList.remove('show');
+}
+
+async function verifyToken() {
+  if (!token) {
+    showError('Token de activación no encontrado. Por favor, vuelve a llenar el formulario.');
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/auth/activate/${token}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Token inválido');
+
+    currentUser = data.user;
+    document.getElementById('pageTitle').textContent = 'Activa tu cuenta';
+    document.getElementById('pageSubtitle').textContent = `// Bienvenido, ${data.user.full_name}`;
+    document.getElementById('emailDisplay').value = data.user.email;
+    document.getElementById('passwordForm').classList.remove('hidden');
+
+    loadPaymentOrder();
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+async function loadPaymentOrder() {
+  try {
+    const res = await fetch(`${API_BASE}/auth/activation-payment/${token}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    currentOrder = data.order;
+  } catch (e) {}
+}
+
+document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideAlerts();
+
+  const pwd = document.getElementById('newPassword').value;
+  const pwd2 = document.getElementById('confirmPassword').value;
+
+  if (pwd !== pwd2) { showError('Las contraseñas no coinciden'); return; }
+  if (pwd.length < 10) { showError('La contraseña debe tener al menos 10 caracteres'); return; }
+
+  const btn = document.getElementById('passwordBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Guardando...';
+
+  try {
+    const res = await fetch(`${API_BASE}/auth/activate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, password: pwd })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Error');
+
+    document.getElementById('passwordForm').classList.add('hidden');
+    document.getElementById('pageTitle').textContent = 'Cuenta registrada';
+    document.getElementById('pageSubtitle').textContent = '// Tu caso está en revisión';
+    document.getElementById('successMessage').classList.remove('hidden');
+    
+  } catch (err) {
+    showError(err.message);
+    btn.disabled = false;
+    btn.textContent = '🔒 Establecer contraseña';
+  }
+});
+
+verifyToken();
+</script>
+</body>
+</html>

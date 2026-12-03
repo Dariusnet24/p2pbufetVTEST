@@ -1,0 +1,42 @@
+{
+  "name": "bufete-legal-crypto-backend",
+  "version": "2.0.0",
+  "description": "API del bufete legal especializado en criptoactivos",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "migrate": "mysql -h $DB_HOST -u $DB_USER -p$DB_PASSWORD $DB_NAME < sql/schema.sql",
+    "seed": "mysql -h $DB_HOST -u $DB_USER -p$DB_PASSWORD $DB_NAME < sql/seed.sql"
+  },
+  "dependencies": {
+    "axios": "^1.7.7",
+    "bcrypt": "^5.1.1",
+    "compression": "^1.7.4",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "express-rate-limit": "^7.4.1",
+    "express-validator": "^7.2.0",
+    "form-data": "^4.0.1",
+    "handlebars": "^4.7.8",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "mysql2": "^3.11.3",
+    "node-cron": "^3.0.3",
+    "puppeteer-core": "^23.5.0",
+    "qrcode": "^1.5.4",
+    "speakeasy": "^2.0.0",
+    "winston": "^3.15.0",
+    "winston-daily-rotate-file": "^5.0.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

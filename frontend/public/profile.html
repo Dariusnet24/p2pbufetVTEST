@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>BUFETE_CRIPTO · Mi Perfil</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f5f7fa; --surface: #fff; --surface-2: #eef1f6;
+      --border: #d8dee9; --text: #0a0a0a; --text-muted: #5a6473;
+      --neon: #00a878; --plasma: #7c3aed; --amber: #d97706;
+      --danger: #dc2626; --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font-family: 'Space Grotesk', sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+    .navbar { background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem; display: flex; justify-content: space-between;
+      align-items: center; position: sticky; top: 0; z-index: 50; }
+    .navbar-logo { display: flex; align-items: center; gap: 0.75rem;
+      font-weight: 800; font-size: 1.1rem; }
+    .logo-mark { width: 32px; height: 32px; border: 2px solid var(--neon);
+      border-radius: 6px; display: flex; align-items: center;
+      justify-content: center; color: var(--neon); font-weight: 700;
+      transform: rotate(45deg); font-family: 'IBM Plex Mono', monospace; }
+    .logo-mark span { transform: rotate(-45deg); }
+    .btn-logout { padding: 0.5rem 1rem; background: transparent;
+      border: 1.5px solid var(--plasma); color: var(--plasma);
+      border-radius: 8px; font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem; font-weight: 600; cursor: pointer;
+      text-transform: uppercase; }
+    .btn-logout:hover { background: var(--plasma); color: white; }
+    .btn-back { padding: 0.5rem 1rem; background: transparent;
+      border: 1.5px solid var(--neon); color: var(--neon);
+      border-radius: 8px; font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem; font-weight: 600; cursor: pointer;
+      text-transform: uppercase; text-decoration: none; }
+    .btn-back:hover { background: var(--neon); color: white; }
+    .container { max-width: 900px; margin: 0 auto; padding: 2rem; }
+    .page-header h1 { margin: 0 0 0.25rem; font-size: 1.75rem; font-weight: 800; }
+    .page-header p { margin: 0; color: var(--text-muted);
+      font-family: 'IBM Plex Mono', monospace; font-size: 0.85rem; }
+    .card { background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 2rem; margin-top: 2rem; }
+    .card h2 { margin: 0 0 1.5rem; font-size: 1.2rem;
+      display: flex; align-items: center; gap: 0.5rem; }
+    .avatar-section { display: flex; align-items: center; gap: 1.5rem;
+      margin-bottom: 2rem; padding-bottom: 2rem;
+      border-bottom: 1px solid var(--border); }
+    .avatar { width: 100px; height: 100px; border-radius: 50%;
+      border: 3px solid var(--neon); object-fit: cover;
+      background: var(--surface-2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2.5rem; color: var(--text-muted); }
+    .avatar-actions { display: flex; flex-direction: column; gap: 0.5rem; }
+    .btn { padding: 0.6rem 1rem; border-radius: 8px;
+      font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem;
+      font-weight: 600; text-transform: uppercase; cursor: pointer;
+      border: none; transition: all 0.2s; }
+    .btn-primary { background: var(--neon); color: white; }
+    .btn-primary:hover:not(:disabled) { background: #009468; }
+    .btn-ghost { background: transparent; color: var(--plasma);
+      border: 1.5px solid var(--plasma); }
+    .btn-ghost:hover { background: var(--plasma); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+    .field { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+    .field label { font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem; text-transform: uppercase;
+      color: var(--text-muted); font-weight: 600; }
+    .field input, .field select { padding: 0.8rem 1rem; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 8px;
+      font-family: inherit; font-size: 0.95rem; }
+    .field input:focus { outline: none; border-color: var(--neon);
+      box-shadow: 0 0 0 3px rgba(0,168,120,0.15); }
+    .actions { display: flex; gap: 0.75rem; margin-top: 1.5rem;
+      justify-content: flex-end; }
+    .alert { padding: 1rem 1.25rem; border-radius: 8px;
+      margin-bottom: 1rem; display: none; }
+    .alert.show { display: block; }
+    .alert-ok { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+    .alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<header class="navbar">
+  <div class="navbar-logo">
+    <div class="logo-mark"><span>B</span></div>
+    <div>
+      <div>BUFETE_CRIPTO</div>
+      <div class="mono" style="font-size:0.65rem;color:var(--text-muted);font-weight:400;">
+        // MI_PERFIL
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;">
+    <a href="#" id="backLink" class="btn-back">← Panel</a>
+    <button class="btn-logout" id="logoutBtn">▸ Salir</button>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-header">
+    <h1>Mi Perfil</h1>
+    <p>// Información personal · Foto · Seguridad 2FA</p>
+  </div>
+
+  <div id="alertOk" class="alert alert-ok"></div>
+  <div id="alertError" class="alert alert-error"></div>
+
+  <!-- PERFIL -->
+  <div class="card">
+    <h2>👤 Información Personal</h2>
+
+    <div class="avatar-section">
+      <img id="avatarImg" class="avatar" src="" alt="Avatar" style="display:none;">
+      <div id="avatarPlaceholder" class="avatar">👤</div>
+      <div class="avatar-actions">
+        <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
+        <button class="btn btn-primary" onclick="document.getElementById('avatarInput').click()">
+          📷 Cambiar foto
+        </button>
+        <button class="btn btn-ghost" onclick="deleteAvatar()">🗑️ Eliminar</button>
+      </div>
+    </div>
+
+    <form id="profileForm">
+      <div class="form-grid">
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="profileEmail" disabled>
+        </div>
+        <div class="field">
+          <label>Rol</label>
+          <input type="text" id="profileRole" disabled>
+        </div>
+        <div class="field">
+          <label>Nombre completo</label>
+          <input type="text" id="profileFullName" required minlength="3" maxlength="150">
+        </div>
+        <div class="field">
+          <label>Teléfono</label>
+          <input type="tel" id="profilePhone" placeholder="+58 412 1234567">
+        </div>
+        <div class="field">
+          <label>Cédula / RIF</label>
+          <input type="text" id="profileDocumentId" placeholder="V-12345678">
+        </div>
+        <div class="field">
+          <label>Fecha de nacimiento</label>
+          <input type="date" id="profileBirthDate">
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn btn-primary" id="saveProfileBtn">
+          💾 Guardar cambios
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- CAMBIO DE CONTRASEÑA -->
+  <div class="card">
+    <h2>🔒 Cambiar Contraseña</h2>
+    <form id="passwordForm">
+      <div class="form-grid">
+        <div class="field">
+          <label>Contraseña actual</label>
+          <input type="password" id="currentPassword" required>
+        </div>
+        <div class="field">
+          <label>Nueva contraseña (mín. 10)</label>
+          <input type="password" id="newPassword" required minlength="10">
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn btn-primary" id="savePasswordBtn">
+          🔑 Cambiar contraseña
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 2FA -->
+  <div class="card">
+    <h2>🛡️ Autenticación en Dos Pasos (2FA)</h2>
+
+    <div id="totpStatus" style="display:flex; align-items:center; gap:0.75rem; padding:1rem; background:var(--surface-2); border-radius:8px; margin-bottom:1rem;">
+      <span class="dot" id="totpDot" style="width:10px; height:10px; border-radius:50%; background:var(--text-muted);"></span>
+      <span id="totpLabel">Verificando...</span>
+    </div>
+
+    <div id="totpDisabledActions" class="hidden">
+      <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1rem;">
+        Añade una capa extra de seguridad usando Google Authenticator o Authy.
+      </p>
+      <button class="btn btn-primary" id="setupTotpBtn">
+        🔐 Activar 2FA
+      </button>
+    </div>
+
+    <div id="qrContainer" class="hidden" style="margin: 1rem 0; padding: 1.5rem; background: white; border: 2px dashed var(--neon); border-radius: 12px; text-align: center;">
+      <p style="margin:0 0 1rem;font-weight:600;">Escanea este código QR con tu app:</p>
+      <img id="qrImage" src="" alt="QR 2FA" style="max-width: 220px;">
+      <p style="margin:1rem 0 0.5rem;font-size:0.85rem;">O ingresa este código manualmente:</p>
+      <div class="mono" id="secretCode" style="font-size:0.85rem; background: var(--surface-2); padding: 0.5rem; border-radius: 6px; margin: 0.5rem 0; word-break: break-all;"></div>
+
+      <div class="field" style="margin-top:1.5rem;">
+        <label>Código de 6 dígitos</label>
+        <input type="text" id="totpToken" inputmode="numeric" maxlength="6" placeholder="000000"
+          style="text-align:center;font-size:1.5rem;letter-spacing:0.4em;font-family:'IBM Plex Mono',monospace;">
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-ghost" onclick="cancelTotpSetup()">Cancelar</button>
+        <button class="btn btn-primary" id="enableTotpBtn">✅ Verificar y activar</button>
+      </div>
+    </div>
+
+    <div id="totpEnabledActions" class="hidden">
+      <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1rem;">
+        2FA está activo. Necesitarás tu código cada vez que inicies sesión.
+      </p>
+      <button class="btn btn-danger" id="disableTotpBtn">
+        🔓 Desactivar 2FA
+      </button>
+    </div>
+  </div>
+
+  <!-- 🔥 NUEVA SECCIÓN: DATOS DE COBRO (Solo Abogados) -->
+  <div class="card hidden" id="paymentSettingsCard">
+    <h2>💰 Mis Datos de Cobro</h2>
+    <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1.5rem;">
+      Configura aquí tus cuentas para recibir pagos de tus clientes (Pago Móvil, Transferencia o Binance Pay). Estos datos se mostrarán automáticamente cuando generes un cobro.
+    </p>
+    
+    <form id="paymentSettingsForm">
+      <div class="form-grid">
+        <!-- Pago Móvil -->
+        <fieldset style="grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+          <legend style="color:var(--neon);padding:0 0.5rem;font-weight:600;">📱 Pago Móvil</legend>
+          <div class="form-grid">
+            <div class="field"><label>Banco</label><input type="text" id="pmBank" placeholder="Ej: Banesco"></div>
+            <div class="field"><label>Teléfono</label><input type="text" id="pmPhone" placeholder="04141234567"></div>
+            <div class="field"><label>Cédula/RIF</label><input type="text" id="pmId" placeholder="V-12345678"></div>
+            <div class="field"><label>Titular</label><input type="text" id="pmHolder" placeholder="Nombre del titular"></div>
+          </div>
+        </fieldset>
+
+        <!-- Transferencia -->
+        <fieldset style="grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+          <legend style="color:var(--plasma);padding:0 0.5rem;font-weight:600;">🏦 Transferencia Bancaria</legend>
+          <div class="form-grid">
+            <div class="field"><label>Banco</label><input type="text" id="tfBank" placeholder="Ej: Mercantil"></div>
+            <div class="field"><label>Nº Cuenta</label><input type="text" id="tfAccount" placeholder="0105..."></div>
+            <div class="field"><label>Titular</label><input type="text" id="tfHolder" placeholder="Nombre del titular"></div>
+            <div class="field"><label>Cédula/RIF</label><input type="text" id="tfId" placeholder="V-12345678"></div>
+          </div>
+        </fieldset>
+
+        <!-- Binance Pay -->
+        <fieldset style="grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+          <legend style="color:var(--amber);padding:0 0.5rem;font-weight:600;">🪙 Binance Pay</legend>
+          <div class="form-grid">
+            <div class="field"><label>Binance Pay ID</label><input type="text" id="bnId" placeholder="123456789"></div>
+            <div class="field"><label>Email de Binance</label><input type="email" id="bnEmail" placeholder="tu@email.com"></div>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn btn-primary" id="savePaymentSettingsBtn">
+          💾 Guardar Datos de Cobro
+        </button>
+      </div>
+    </form>
+  </div>
+</main>
+
+<script>
+const API_BASE = window.location.hostname === 'localhost'
+  ? 'http://localhost:8080/api'
+  : 'https://bufete-legal-crypto.up.railway.app/api';
+
+let currentUser = null;
+
+function getToken() { try { return localStorage.getItem('token'); } catch(e) { return null; } }
+function getUser() { try { const r = localStorage.getItem('user'); return r ? JSON.parse(r) : null; } catch(e) { return null; } }
+function updateStoredUser(u) { try { localStorage.setItem('user', JSON.stringify(u)); } catch(e) {} }
+function logout() { try { localStorage.removeItem('token'); localStorage.removeItem('user'); } catch(e) {} window.location.href = '/login.html'; }
+
+async function apiFetch(path, options = {}) {
+  const token = getToken();
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) }
+  });
+  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error');
+  return data;
+}
+
+async function apiUpload(path, formData) {
+  const token = getToken();
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData
+  });
+  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error');
+  return data;
+}
+
+function showOk(msg) { const a = document.getElementById('alertOk'); a.textContent = '✅ ' + msg; a.classList.add('show'); document.getElementById('alertError').classList.remove('show'); setTimeout(() => a.classList.remove('show'), 4000); }
+function showErr(msg) { const a = document.getElementById('alertError'); a.textContent = '⚠ ' + msg; a.classList.add('show'); document.getElementById('alertOk').classList.remove('show'); setTimeout(() => a.classList.remove('show'), 5000); }
+
+function renderAvatar(url) {
+  const img = document.getElementById('avatarImg');
+  const placeholder = document.getElementById('avatarPlaceholder');
+  if (url) { img.src = url; img.style.display = 'block'; placeholder.style.display = 'none'; }
+  else { img.style.display = 'none'; placeholder.style.display = 'flex'; }
+}
+
+async function loadProfile() {
+  try {
+    const data = await apiFetch('/users/me');
+    currentUser = data.user;
+
+    document.getElementById('profileEmail').value = currentUser.email;
+    document.getElementById('profileRole').value = currentUser.role;
+    document.getElementById('profileFullName').value = currentUser.full_name || '';
+    document.getElementById('profilePhone').value = currentUser.phone || '';
+    document.getElementById('profileDocumentId').value = currentUser.document_id || '';
+    document.getElementById('profileBirthDate').value = currentUser.birth_date ? currentUser.birth_date.split('T')[0] : '';
+
+    renderAvatar(currentUser.avatar_url);
+    renderTotpStatus(currentUser.totp_enabled);
+
+    // 🔥 SI EL USUARIO ES ABOGADO, MOSTRAMOS LA SECCIÓN DE DATOS DE COBRO
+    if (currentUser.role === 'lawyer') {
+      document.getElementById('paymentSettingsCard').classList.remove('hidden');
+      loadPaymentSettings();
+    }
+
+    const role = currentUser.role;
+    const link = document.getElementById('backLink');
+    if (role === 'admin') link.href = '/dashboard-admin.html';
+    else if (role === 'lawyer') link.href = '/dashboard-lawyer.html';
+    else link.href = '/dashboard-client.html';
+  } catch (e) { showErr(e.message); }
+}
+
+function renderTotpStatus(enabled) {
+  const dot = document.getElementById('totpDot');
+  const label = document.getElementById('totpLabel');
+  const disabledActions = document.getElementById('totpDisabledActions');
+  const enabledActions = document.getElementById('totpEnabledActions');
+
+  if (enabled) {
+    dot.style.background = 'var(--neon)';
+    dot.style.boxShadow = '0 0 10px var(--neon)';
+    label.textContent = '2FA activo · Protegido';
+    disabledActions.classList.add('hidden');
+    enabledActions.classList.remove('hidden');
+  } else {
+    dot.style.background = 'var(--text-muted)';
+    dot.style.boxShadow = 'none';
+    label.textContent = '2FA desactivado';
+    disabledActions.classList.remove('hidden');
+    enabledActions.classList.add('hidden');
+  }
+}
+
+// 🔥 CARGAR DATOS DE PAGO
+async function loadPaymentSettings() {
+  try {
+    const data = await apiFetch('/users/me/payment-settings');
+    const settings = data.settings || {};
+    
+    if (settings.PAGO_MOVIL) {
+      document.getElementById('pmBank').value = settings.PAGO_MOVIL.bank || '';
+      document.getElementById('pmPhone').value = settings.PAGO_MOVIL.phone || '';
+      document.getElementById('pmId').value = settings.PAGO_MOVIL.id_number || '';
+      document.getElementById('pmHolder').value = settings.PAGO_MOVIL.holder || '';
+    }
+    if (settings.TRANSFERENCIA) {
+      document.getElementById('tfBank').value = settings.TRANSFERENCIA.bank || '';
+      document.getElementById('tfAccount').value = settings.TRANSFERENCIA.account_number || '';
+      document.getElementById('tfHolder').value = settings.TRANSFERENCIA.holder || '';
+      document.getElementById('tfId').value = settings.TRANSFERENCIA.id_number || '';
+    }
+    if (settings.BINANCE_PAY) {
+      document.getElementById('bnId').value = settings.BINANCE_PAY.binance_pay_id || '';
+      document.getElementById('bnEmail').value = settings.BINANCE_PAY.binance_email || '';
+    }
+  } catch (e) {
+    console.warn('No se pudieron cargar los datos de pago:', e.message);
+  }
+}
+
+// 🔥 GUARDAR DATOS DE PAGO
+document.getElementById('paymentSettingsForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('savePaymentSettingsBtn');
+  btn.disabled = true; btn.textContent = '⏳ Guardando...';
+  
+  const settings = {
+    PAGO_MOVIL: {
+      bank: document.getElementById('pmBank').value,
+      phone: document.getElementById('pmPhone').value,
+      id_number: document.getElementById('pmId').value,
+      holder: document.getElementById('pmHolder').value
+    },
+    TRANSFERENCIA: {
+      bank: document.getElementById('tfBank').value,
+      account_number: document.getElementById('tfAccount').value,
+      holder: document.getElementById('tfHolder').value,
+      id_number: document.getElementById('tfId').value
+    },
+    BINANCE_PAY: {
+      binance_pay_id: document.getElementById('bnId').value,
+      binance_email: document.getElementById('bnEmail').value
+    }
+  };
+
+  try {
+    await apiFetch('/users/me/payment-settings', {
+      method: 'PUT',
+      body: JSON.stringify({ settings })
+    });
+    showOk('Datos de cobro guardados correctamente');
+  } catch (err) {
+    showErr(err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '💾 Guardar Datos de Cobro';
+  }
+};
+
+// Guardar perfil
+document.getElementById('profileForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('saveProfileBtn');
+  btn.disabled = true; btn.textContent = '⏳ Guardando...';
+  try {
+    const data = await apiFetch('/users/me', {
+      method: 'PUT',
+      body: JSON.stringify({
+        full_name: document.getElementById('profileFullName').value,
+        phone: document.getElementById('profilePhone').value,
+        document_id: document.getElementById('profileDocumentId').value,
+        birth_date: document.getElementById('profileBirthDate').value || null
+      })
+    });
+    currentUser = { ...currentUser, ...data.user };
+    updateStoredUser(currentUser);
+    showOk('Perfil actualizado');
+  } catch (err) { showErr(err.message); } finally { btn.disabled = false; btn.textContent = '💾 Guardar cambios'; }
+});
+
+// Subir avatar
+document.getElementById('avatarInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) { showErr('La imagen supera 5MB'); return; }
+  const fd = new FormData();
+  fd.append('avatar', file);
+  try {
+    const data = await apiUpload('/users/me/avatar', fd);
+    currentUser.avatar_url = data.avatar_url;
+    updateStoredUser(currentUser);
+    renderAvatar(data.avatar_url);
+    showOk('Foto actualizada');
+  } catch (err) { showErr(err.message); }
+  e.target.value = '';
+});
+
+// Eliminar avatar
+async function deleteAvatar() {
+  if (!confirm('¿Eliminar tu foto de perfil?')) return;
+  try {
+    await apiFetch('/users/me/avatar', { method: 'DELETE' });
+    currentUser.avatar_url = null;
+    updateStoredUser(currentUser);
+    renderAvatar(null);
+    showOk('Foto eliminada');
+  } catch (err) { showErr(err.message); }
+}
+
+// Cambiar contraseña
+document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('savePasswordBtn');
+  btn.disabled = true; btn.textContent = '⏳ Cambiando...';
+  try {
+    await apiFetch('/users/me/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword: document.getElementById('currentPassword').value, newPassword: document.getElementById('newPassword').value })
+    });
+    showOk('Contraseña cambiada correctamente');
+    document.getElementById('passwordForm').reset();
+  } catch (err) { showErr(err.message); } finally { btn.disabled = false; btn.textContent = '🔑 Cambiar contraseña'; }
+});
+
+// Setup 2FA
+document.getElementById('setupTotpBtn').addEventListener('click', async () => {
+  try {
+    const data = await apiFetch('/auth/2fa/setup', { method: 'POST' });
+    document.getElementById('qrImage').src = data.qr;
+    document.getElementById('secretCode').textContent = data.base32;
+    document.getElementById('qrContainer').classList.remove('hidden');
+  } catch (err) { showErr(err.message); }
+});
+
+// Enable 2FA
+document.getElementById('enableTotpBtn').addEventListener('click', async () => {
+  const token = document.getElementById('totpToken').value.trim();
+  if (!token || token.length !== 6) { showErr('Ingresa el código de 6 dígitos'); return; }
+  try {
+    await apiFetch('/auth/2fa/enable', { method: 'POST', body: JSON.stringify({ token }) });
+    showOk('2FA activado correctamente');
+    cancelTotpSetup();
+    currentUser.totp_enabled = 1;
+    updateStoredUser(currentUser);
+    renderTotpStatus(true);
+  } catch (err) { showErr(err.message); }
+});
+
+// Disable 2FA
+document.getElementById('disableTotpBtn').addEventListener('click', async () => {
+  const password = prompt('Confirma tu contraseña para desactivar 2FA:');
+  if (!password) return;
+  try {
+    await apiFetch('/auth/2fa/disable', { method: 'POST', body: JSON.stringify({ password }) });
+    showOk('2FA desactivado');
+    currentUser.totp_enabled = 0;
+    updateStoredUser(currentUser);
+    renderTotpStatus(false);
+  } catch (err) { showErr(err.message); }
+});
+
+function cancelTotpSetup() {
+  document.getElementById('qrContainer').classList.add('hidden');
+  document.getElementById('totpToken').value = '';
+}
+
+document.getElementById('logoutBtn').onclick = logout;
+
+(function init() {
+  const token = getToken();
+  const user = getUser();
+  if (!token || !user) { window.location.href = '/login.html'; return; }
+  loadProfile();
+})();
+</script>
+</body>
+</html>

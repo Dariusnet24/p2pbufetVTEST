@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>BUFETE_CRIPTO · Panel Abogado</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f5f7fa; --surface: #fff; --surface-2: #eef1f6;
+      --border: #d8dee9; --text: #0a0a0a; --text-muted: #5a6473;
+      --neon: #00a878; --plasma: #7c3aed; --danger: #dc2626; --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font-family: 'Space Grotesk', sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+    .navbar { background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem; display: flex; justify-content: space-between;
+      align-items: center; position: sticky; top: 0; z-index: 50;
+      box-shadow: 0 2px 8px rgba(10,10,20,0.04); }
+    .navbar-logo { display: flex; align-items: center; gap: 0.75rem;
+      font-weight: 800; font-size: 1.1rem; }
+    .logo-mark { width: 32px; height: 32px; border: 2px solid var(--plasma);
+      border-radius: 6px; display: flex; align-items: center;
+      justify-content: center; color: var(--plasma); font-weight: 700;
+      transform: rotate(45deg); font-family: 'IBM Plex Mono', monospace; }
+    .logo-mark span { transform: rotate(-45deg); }
+    .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+    .page-header h1 { margin: 0 0 0.25rem; font-size: 1.75rem; font-weight: 800; }
+    .page-header p { margin: 0; color: var(--text-muted);
+      font-family: 'IBM Plex Mono', monospace; font-size: 0.85rem; }
+    .grid { display: grid; gap: 1.25rem;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); margin-top: 2rem; }
+    .card { background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.25rem; transition: all 0.25s; }
+    .card:hover { border-color: var(--plasma);
+      box-shadow: 0 8px 24px rgba(124,58,237,0.12); transform: translateY(-2px); }
+    .card h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+    .card-meta { list-style: none; padding: 0; margin: 0.5rem 0 0;
+      display: flex; flex-direction: column; gap: 0.35rem;
+      color: var(--text-muted); font-size: 0.85rem; }
+    .badge { display: inline-block; font-size: 0.7rem; padding: 0.25rem 0.6rem;
+      border-radius: 999px; font-family: 'IBM Plex Mono', monospace;
+      font-weight: 600; }
+    .badge-ok { background: #d1fae5; color: #065f46; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-info { background: #dbeafe; color: #1e40af; }
+    .btn { padding: 0.6rem 1rem; border-radius: 8px;
+      font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem;
+      font-weight: 600; text-transform: uppercase; cursor: pointer;
+      border: none; transition: all 0.2s; }
+    .btn-primary { background: var(--plasma); color: white; }
+    .btn-primary:hover { background: #6d28d9; }
+    .empty-state { text-align: center; padding: 4rem 2rem;
+      color: var(--text-muted); grid-column: 1/-1; }
+    .loading { text-align: center; padding: 4rem; color: var(--text-muted);
+      font-family: 'IBM Plex Mono', monospace; grid-column: 1/-1; }
+
+    /* Menú de usuario */
+    .user-menu-wrap { position: relative; display: flex; align-items: center; gap: 0.75rem; }
+    .user-trigger { display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.4rem 0.75rem 0.4rem 0.4rem;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 999px; cursor: pointer; transition: all 0.2s; }
+    .user-trigger:hover { border-color: var(--plasma); }
+    .user-avatar { width: 32px; height: 32px; border-radius: 50%;
+      background: var(--plasma); color: white;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.85rem;
+      overflow: hidden; flex-shrink: 0; }
+    .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .user-email { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem;
+      color: var(--text-muted); max-width: 180px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 768px) { .user-email { display: none; } }
+    .user-dropdown { position: absolute; top: calc(100% + 0.5rem); right: 0;
+      background: white; border: 1px solid var(--border);
+      border-radius: 12px; min-width: 220px;
+      box-shadow: 0 12px 32px rgba(10,10,20,0.15);
+      opacity: 0; pointer-events: none; transform: translateY(-8px);
+      transition: all 0.2s; z-index: 100; overflow: hidden; }
+    .user-dropdown.show { opacity: 1; pointer-events: all; transform: translateY(0); }
+    .user-dropdown__header { padding: 1rem; border-bottom: 1px solid var(--border);
+      background: var(--surface-2); }
+    .user-dropdown__header strong { display: block; font-size: 0.9rem; margin-bottom: 0.15rem; }
+    .user-dropdown__header span { font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem; color: var(--text-muted); }
+    .user-dropdown__item { display: flex; align-items: center; gap: 0.75rem;
+      padding: 0.75rem 1rem; text-decoration: none;
+      color: var(--text); font-size: 0.9rem;
+      border: none; background: transparent;
+      width: 100%; text-align: left; cursor: pointer;
+      transition: background 0.15s; }
+    .user-dropdown__item:hover { background: var(--surface-2); }
+    .user-dropdown__item.danger { color: var(--danger); }
+    .user-dropdown__divider { height: 1px; background: var(--border); margin: 0.25rem 0; }
+  </style>
+</head>
+<body>
+
+<header class="navbar">
+  <div class="navbar-logo">
+    <div class="logo-mark"><span>B</span></div>
+    <div>
+      <div>BUFETE_CRIPTO</div>
+      <div class="mono" style="font-size:0.65rem;color:var(--text-muted);font-weight:400;">
+        // PANEL_ABOGADO
+      </div>
+    </div>
+  </div>
+  
+  <div class="user-menu-wrap">
+    <button class="user-trigger" id="userTrigger">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <span class="user-email" id="userEmail">Cargando...</span>
+      <span style="color:var(--text-muted);font-size:0.7rem;">▾</span>
+    </button>
+    <div class="user-dropdown" id="userDropdown">
+      <div class="user-dropdown__header">
+        <strong id="userDropdownName">—</strong>
+        <span id="userDropdownEmail">—</span>
+      </div>
+      <a href="/profile.html" class="user-dropdown__item">👤 Mi perfil</a>
+      <a href="/" class="user-dropdown__item">🏠 Ir al inicio</a>
+      <div class="user-dropdown__divider"></div>
+      <button class="user-dropdown__item danger" id="logoutBtn">🚪 Cerrar sesión</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-header">
+    <h1>Mis Casos Asignados</h1>
+    <p>// Solo ves los casos que el administrador te ha asignado</p>
+  </div>
+
+  <section id="caseList">
+    <div class="loading">Cargando casos...</div>
+  </section>
+</main>
+
+<script>
+const API_BASE = window.location.hostname === 'localhost'
+  ? 'http://localhost:8080/api'
+  : 'https://bufete-legal-crypto.up.railway.app/api';
+
+const state = { user: null, cases: [] };
+
+function getToken() { try { return localStorage.getItem('token'); } catch(e) { return null; } }
+function getUser() {
+  try { const r = localStorage.getItem('user'); return r ? JSON.parse(r) : null; } catch(e) { return null; }
+}
+function logout() {
+  try { localStorage.removeItem('token'); localStorage.removeItem('user'); } catch(e) {}
+  window.location.href = '/login.html';
+}
+
+async function apiFetch(path, options = {}) {
+  const token = getToken();
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {})
+    }
+  });
+  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error');
+  return data;
+}
+
+const STATUS_MAP = {
+  ASIGNADO: ['Abogado asignado', 'badge-info'],
+  EN_PROGRESO: ['En progreso', 'badge-ok'],
+  ESPERANDO_CLIENTE: ['Esperando cliente', 'badge-warn'],
+  CONCLUIDO: ['Concluido', 'badge-ok'],
+  ARCHIVADO: ['Archivado', 'badge-info']
+};
+
+function renderCases() {
+  const c = document.getElementById('caseList');
+  if (!state.cases.length) {
+    c.innerHTML = `<div class="empty-state">
+      <div style="font-size:3rem;">📂</div>
+      <p>No tienes casos asignados aún.</p>
+      <p class="mono" style="font-size:0.8rem;margin-top:0.5rem;">
+        El administrador debe asignarte casos desde su panel.
+      </p>
+    </div>`;
+    return;
+  }
+  c.innerHTML = `<div class="grid">${state.cases.map(cs => {
+    const [st, sc] = STATUS_MAP[cs.status] || [cs.status, 'badge-info'];
+    return `
+      <article class="card">
+        <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem;">
+          <span class="mono" style="font-size:0.75rem;color:var(--plasma);font-weight:700;">
+            ${cs.case_code}
+          </span>
+          <span class="badge ${sc}">${st}</span>
+        </div>
+        <h3>${cs.title}</h3>
+        <ul class="card-meta">
+          <li><span>👤</span><span>Cliente: ${cs.client_name}</span></li>
+          <li><span>📋</span><span>${cs.case_type}</span></li>
+          <li><span>⚡</span><span>Prioridad: ${cs.priority}</span></li>
+          <li><span>📆</span><span>${new Date(cs.updated_at).toLocaleDateString('es-VE')}</span></li>
+        </ul>
+        <button class="btn btn-primary" style="margin-top:1rem;width:100%;"
+          onclick="viewCase(${cs.id})">Ver expediente</button>
+      </article>`;
+  }).join('')}</div>`;
+}
+
+window.viewCase = (caseId) => {
+  localStorage.setItem('last_case_token', getToken());
+  localStorage.setItem('last_case_id', caseId);
+  window.location.href = `/case-detail.html?id=${caseId}`;
+};
+
+async function loadCases() {
+  try {
+    const data = await apiFetch('/cases');
+    state.cases = data.cases || [];
+    renderCases();
+  } catch (e) {
+    document.getElementById('caseList').innerHTML =
+      `<div class="empty-state">⚠ ${e.message}</div>`;
+  }
+}
+
+document.getElementById('logoutBtn').onclick = logout;
+
+document.getElementById('userTrigger').onclick = (e) => {
+  e.stopPropagation();
+  document.getElementById('userDropdown').classList.toggle('show');
+};
+
+document.addEventListener('click', () => {
+  document.getElementById('userDropdown').classList.remove('show');
+});
+
+(function init() {
+  const token = getToken();
+  const user = getUser();
+  if (!token || !user) { window.location.href = '/login.html'; return; }
+  if (user.role !== 'lawyer') {
+    if (user.role === 'admin') window.location.href = '/dashboard-admin.html';
+    else window.location.href = '/dashboard-client.html';
+    return;
+  }
+
+  // 🔥 RELLENAMOS EL MENÚ DE USUARIO
+  document.getElementById('userEmail').textContent = user.email + ' · Abogado';
+  document.getElementById('userDropdownName').textContent = user.full_name || user.email;
+  document.getElementById('userDropdownEmail').textContent = user.email;
+
+  const avatarEl = document.getElementById('userAvatar');
+  if (user.avatar_url) {
+    avatarEl.innerHTML = `<img src="${user.avatar_url}" alt="avatar" />`;
+  } else {
+    avatarEl.textContent = (user.full_name || user.email).charAt(0).toUpperCase();
+  }
+
+  loadCases();
+})();
+</script>
+</body>
+</html>

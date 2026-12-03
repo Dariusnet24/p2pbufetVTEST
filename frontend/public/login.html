@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>BUFETE_CRIPTO. · Acceso Seguro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #050507;
+      --panel-bg: rgba(13,13,18,0.9);
+      --text-primary: #e0e0e0;
+      --text-muted: rgba(255,255,255,0.5);
+      --text-dim: rgba(255,255,255,0.3);
+      --border-color: rgba(0,255,157,0.15);
+      --border-strong: rgba(0,255,157,0.4);
+      --neon: #00ff9d;
+      --plasma: #b537f2;
+      --input-bg: rgba(0,0,0,0.4);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f5f7fa;
+      --panel-bg: rgba(255,255,255,0.95);
+      --text-primary: #0a0a0a;
+      --text-muted: rgba(10,10,20,0.6);
+      --text-dim: rgba(10,10,20,0.4);
+      --border-color: rgba(0,168,120,0.2);
+      --border-strong: rgba(0,168,120,0.5);
+      --neon: #00a878;
+      --plasma: #7c3aed;
+      --input-bg: rgba(0,0,0,0.03);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: 'Space Grotesk', sans-serif;
+      padding: 2rem;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(color-mix(in srgb, var(--neon) 8%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in srgb, var(--neon) 8%, transparent) 1px, transparent 1px);
+      background-size: 60px 60px;
+      mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+      pointer-events: none;
+    }
+
+    .login-card {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 440px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 2.5rem 2rem;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 20px 60px color-mix(in srgb, var(--neon) 10%, transparent);
+    }
+
+    .corner {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--neon);
+    }
+    .corner-tl { top: -1px; left: -1px; border-right: none; border-bottom: none; border-radius: 16px 0 0 0; }
+    .corner-tr { top: -1px; right: -1px; border-left: none; border-bottom: none; border-radius: 0 16px 0 0; }
+    .corner-bl { bottom: -1px; left: -1px; border-right: none; border-top: none; border-radius: 0 0 0 16px; }
+    .corner-br { bottom: -1px; right: -1px; border-left: none; border-top: none; border-radius: 0 0 16px 0; }
+
+    .logo-shield {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin: 0 0 0.25rem;
+      color: var(--text-primary);
+    }
+
+    .subtitle {
+      text-align: center;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 2rem;
+    }
+
+    .field {
+      margin-bottom: 1.25rem;
+    }
+
+    .field label {
+      display: block;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 0.9rem 1rem;
+      background: var(--input-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--neon);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--neon) 20%, transparent);
+    }
+
+    .btn-login {
+      width: 100%;
+      padding: 1rem;
+      background: transparent;
+      border: 1px solid var(--neon);
+      color: var(--neon);
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      cursor: pointer;
+      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+      transition: all 0.3s;
+      margin-top: 0.5rem;
+    }
+
+    .btn-login:hover:not(:disabled) {
+      background: var(--neon);
+      color: var(--bg);
+      box-shadow: 0 0 30px color-mix(in srgb, var(--neon) 60%, transparent);
+    }
+
+    .btn-login:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .error-msg {
+      padding: 0.75rem 1rem;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 8px;
+      color: #ef4444;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .error-msg.show { display: block; }
+
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 1.5rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      text-decoration: none;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .back-link:hover { color: var(--neon); }
+
+    .totp-field {
+      display: none;
+      margin-bottom: 1.25rem;
+      padding: 1rem;
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--neon) 5%, transparent);
+    }
+    .totp-field.show { display: block; }
+
+    .totp-hint {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-card">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+
+    <!-- Escudo -->
+    <div class="logo-shield">
+      <svg viewBox="0 0 100 100" width="64" height="64">
+        <defs>
+          <linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00ff9d" stop-opacity="0.3"/>
+            <stop offset="100%" stop-color="#b537f2" stop-opacity="0.3"/>
+          </linearGradient>
+        </defs>
+        <path d="M50 5 L85 25 L85 55 Q85 80 50 95 Q15 80 15 55 L15 25 Z"
+              fill="url(#lg)" stroke="var(--neon)" stroke-width="2"/>
+        <text x="50" y="60" text-anchor="middle" fill="var(--neon)"
+              font-family="monospace" font-weight="bold" font-size="24">₿</text>
+      </svg>
+    </div>
+
+    <h1>Acceso Seguro</h1>
+    <p class="subtitle">// Área Clientes · Bufete Cripto</p>
+
+    <div id="errorBox" class="error-msg"></div>
+
+    <form id="loginForm">
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" required autocomplete="email" placeholder="tu@email.com" />
+      </div>
+
+      <div class="field">
+        <label for="password">Contraseña</label>
+        <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="••••••••" minlength="8" />
+      </div>
+
+      <div id="totpField" class="totp-field">
+        <label for="totp" style="display:block;font-family:'IBM Plex Mono',monospace;font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:0.5rem;font-weight:600;">Código 2FA</label>
+        <input type="text" id="totp" name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000"
+               style="width:100%;padding:0.9rem 1rem;background:var(--input-bg);border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);font-family:'IBM Plex Mono',monospace;font-size:1.1rem;letter-spacing:0.4em;text-align:center;" />
+        <p class="totp-hint">🔒 Ingresa el código de 6 dígitos de tu app autenticadora</p>
+      </div>
+
+      <button type="submit" id="submitBtn" class="btn-login">
+        ▸ INICIAR SESIÓN
+      </button>
+    </form>
+
+    <a href="/" class="back-link">← Volver al inicio</a>
+  </div>
+
+  <script>
+    // ============================================
+    // CONFIGURACIÓN DE API
+    // ============================================
+    const API_BASE = window.location.hostname === 'localhost'
+      ? 'http://localhost:8080/api'
+      : 'https://bufete-legal-crypto.up.railway.app/api';
+
+    // ============================================
+    // TEMA
+    // ============================================
+    (function initTheme() {
+      let theme = 'dark';
+      try { theme = localStorage.getItem('bufete_theme') || 'dark'; } catch(e) {}
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+
+    // ============================================
+    // LOGIN
+    // ============================================
+    const form = document.getElementById('loginForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const errorBox = document.getElementById('errorBox');
+    const totpField = document.getElementById('totpField');
+    const totpInput = document.getElementById('totp');
+
+    function showError(msg) {
+      errorBox.textContent = '⚠ ' + msg;
+      errorBox.classList.add('show');
+    }
+
+    function hideError() {
+      errorBox.classList.remove('show');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideError();
+      submitBtn.disabled = true;
+      submitBtn.textContent = '▸ VERIFICANDO...';
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const totp = totpInput.value.trim();
+
+      try {
+        const payload = { email, password };
+        if (totp) payload.totp = totp;
+
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+
+        // Caso 1: requiere 2FA
+        if (res.status === 401 && data.code === 'TOTP_REQUIRED') {
+          totpField.classList.add('show');
+          totpInput.focus();
+          showError('Ingresa tu código 2FA para continuar');
+          submitBtn.disabled = false;
+          submitBtn.textContent = '▸ INICIAR SESIÓN';
+          return;
+        }
+
+        // Caso 2: credenciales incorrectas
+        if (!res.ok) {
+          showError(data.error || 'Error al iniciar sesión');
+          submitBtn.disabled = false;
+          submitBtn.textContent = '▸ INICIAR SESIÓN';
+          return;
+        }
+
+        // Caso 3: éxito
+        if (data.success && data.access_token) {
+          try {
+            localStorage.setItem('token', data.access_token);
+            localStorage.setItem('user', JSON.stringify(data.user));
+          } catch(e) {}
+
+          submitBtn.textContent = '✓ ACCESO CONCEDIDO';
+          submitBtn.style.background = 'var(--neon)';
+          submitBtn.style.color = 'var(--bg)';
+
+          // Redirigir según rol
+          setTimeout(() => {
+  const role = data.user.role;
+  if (role === 'admin') {
+    window.location.href = '/dashboard-admin.html';
+  } else if (role === 'lawyer') {
+    window.location.href = '/dashboard-lawyer.html';
+  } else {
+    window.location.href = '/dashboard-client.html';
+  }
+}, 600);
+        }
+      } catch (err) {
+        console.error('Login error:', err);
+        showError('Error de conexión. Verifica tu internet o intenta más tarde.');
+        submitBtn.disabled = false;
+        submitBtn.textContent = '▸ INICIAR SESIÓN';
+      }
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Acuerdo de Confidencialidad (NDA)</title>
+  <style>
+    body { font-family: "Times New Roman", serif; font-size: 11pt; line-height: 1.5; }
+    h1 { text-align: center; font-size: 13pt; }
+    p { text-align: justify; }
+    .firma { margin-top: 60px; display: flex; justify-content: space-around; }
+    .firma div { text-align: center; }
+    .firma hr { width: 200px; }
+  </style>
+</head>
+<body>
+  <h1>ACUERDO MUTUO DE CONFIDENCIALIDAD (NDA)</h1>
+
+  <p>Entre <b>{{parte_a_nombre}}</b>, C.I./RIF {{parte_a_id}}, en lo sucesivo "PARTE A",
+  y <b>{{parte_b_nombre}}</b>, C.I./RIF {{parte_b_id}}, en lo sucesivo "PARTE B",
+  convienen el siguiente acuerdo:</p>
+
+  <p><b>1. Información Confidencial.</b> Toda información técnica, comercial,
+  financiera o legal intercambiada en el contexto de operaciones P2P/OTC con
+  criptoactivos.</p>
+
+  <p><b>2. Obligación.</b> Ambas partes se obligan a no divulgar, copiar o usar la
+  información confidencial para fines distintos al objeto del presente acuerdo.</p>
+
+  <p><b>3. Duración.</b> {{duracion_anios}} años desde la firma.</p>
+
+  <p><b>4. Excepciones.</b> Información de dominio público, requerida por autoridad
+  competente o previamente autorizada por escrito.</p>
+
+  <p><b>5. Ley Aplicable.</b> Legislación venezolana.</p>
+
+  <div class="firma">
+    <div><hr><b>PARTE A</b><br>{{parte_a_nombre}}</div>
+    <div><hr><b>PARTE B</b><br>{{parte_b_nombre}}</div>
+  </div>
+</body>
+</html>

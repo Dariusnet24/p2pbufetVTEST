@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Escrito de Comparecencia</title>
+  <style>
+    body { font-family: "Times New Roman", serif; font-size: 12pt; color: #111; line-height: 1.5; }
+    h1 { text-align: center; font-size: 14pt; margin-bottom: 4px; }
+    .subtitulo { text-align: center; font-size: 11pt; margin-bottom: 24px; }
+    .fecha { text-align: right; margin-bottom: 20px; }
+    .destinatario { margin-bottom: 20px; }
+    .cuerpo { text-align: justify; text-indent: 40px; margin-bottom: 12px; }
+    .firma { margin-top: 60px; text-align: center; }
+    .firma hr { width: 240px; }
+    .footer { position: fixed; bottom: 0; font-size: 8pt; color: #666; }
+  </style>
+</head>
+<body>
+
+  <h1>ESCRITO DE COMPARECENCIA Y SOLICITUD DE DILIGENCIAS</h1>
+  <div class="subtitulo">BUFETE LEGAL CRIPTO-P2P · Área Penal Financiera</div>
+
+  <div class="fecha">{{ciudad}}, {{fecha_larga}}</div>
+
+  <div class="destinatario">
+    <b>CIUDADANO</b><br>
+    <b>{{destinatario_cargo}}</b><br>
+    <b>{{destinatario_organismo}}</b><br>
+    Su Despacho.-
+  </div>
+
+  <div class="cuerpo">
+    Yo, <b>{{abogado_nombre}}</b>, venezolano, mayor de edad, abogado en ejercicio,
+    titular de la cédula de identidad N° <b>{{abogado_cedula}}</b>, inscrito en el
+    Inpreabogado bajo el N° <b>{{abogado_inpre}}</b>, actuando en mi carácter de
+    defensor técnico del ciudadano <b>{{cliente_nombre}}</b>, titular de la cédula
+    de identidad N° <b>{{cliente_cedula}}</b>, según se evidencia de instrumento
+    poder que consigno en este acto, ante usted respetuosamente ocurro para exponer:
+  </div>
+
+  <div class="cuerpo">
+    En fecha <b>{{citacion_fecha}}</b> mi representado recibió citación emanada de
+    ese Despacho, signada con el expediente N° <b>{{expediente_numero}}</b>,
+    relacionada con la investigación de hechos vinculados a operaciones con
+    criptoactivos y comercio P2P. En tal sentido, comparezco en este acto a fin de
+    dejar constancia de lo siguiente:
+  </div>
+
+  <div class="cuerpo">
+    <b>PRIMERO:</b> {{punto_primero}}
+  </div>
+  <div class="cuerpo">
+    <b>SEGUNDO:</b> {{punto_segundo}}
+  </div>
+  <div class="cuerpo">
+    <b>TERCERO:</b> Solicito muy respetuosamente se sirva admitir el presente
+    escrito, agregarlo a la investigación y proveer lo conducente a la tutela
+    efectiva de los derechos constitucionales de mi representado, en especial
+    el derecho a la defensa, al debido proceso y a la presunción de inocencia.
+  </div>
+
+  <div class="firma">
+    <hr>
+    <b>{{abogado_nombre}}</b><br>
+    C.I. {{abogado_cedula}} · Inpreabogado {{abogado_inpre}}<br>
+    Abogado Defensor
+  </div>
+
+  <div class="footer">
+    Documento generado electrónicamente por Bufete Legal Cripto-P2P.
+    Expediente interno: {{case_code}} · Fecha: {{fecha_iso}} · Confidencial.
+  </div>
+
+</body>
+</html>

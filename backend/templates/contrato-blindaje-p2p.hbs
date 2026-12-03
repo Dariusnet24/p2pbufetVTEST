@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Contrato de Blindaje P2P/OTC</title>
+  <style>
+    body { font-family: "Times New Roman", serif; font-size: 11pt; line-height: 1.5; }
+    h1 { text-align: center; font-size: 13pt; }
+    .clausula { margin-bottom: 12px; text-align: justify; }
+    .clausula b { text-transform: uppercase; }
+    .firma { margin-top: 60px; display: flex; justify-content: space-around; }
+    .firma div { text-align: center; }
+    .firma hr { width: 200px; }
+  </style>
+</head>
+<body>
+  <h1>CONTRATO DE PRESTACIÓN DE SERVICIOS DE BLINDAJE LEGAL P2P / OTC</h1>
+
+  <p>Entre <b>{{bufete_nombre}}</b>, RIF {{bufete_rif}}, representado por
+  {{bufete_representante}}, en lo sucesivo "EL BUFETE", y
+  <b>{{cliente_nombre}}</b>, C.I./RIF {{cliente_cedula}}, en lo sucesivo "EL CLIENTE",
+  se celebra el presente contrato bajo las siguientes cláusulas:</p>
+
+  <div class="clausula"><b>PRIMERA. OBJETO.</b> EL BUFETE prestará servicios de
+  asesoría, blindaje contractual y defensa operativa en operaciones P2P/OTC con
+  criptoactivos, incluyendo la elaboración de contratos, NDAs y protocolos de KYC/AML
+  a la medida de EL CLIENTE.</div>
+
+  <div class="clausula"><b>SEGUNDA. HONORARIOS.</b> EL CLIENTE pagará a EL BUFETE
+  la cantidad de USD ${{honorarios_usd}}, pagaderos mediante
+  {{metodo_pago}} según instrucciones entregadas.</div>
+
+  <div class="clausula"><b>TERCERA. CONFIDENCIALIDAD.</b> Toda información
+  intercambiada será tratada como estrictamente confidencial, obligación que
+  subsistirá aún después de terminado el presente contrato.</div>
+
+  <div class="clausula"><b>CUARTA. ALCANCE.</b> {{alcance}}</div>
+
+  <div class="clausula"><b>QUINTA. LEY APLICABLE.</b> Este contrato se rige por las
+  leyes de la República Bolivariana de Venezuela.</div>
+
+  <div class="firma">
+    <div><hr><b>EL BUFETE</b><br>{{bufete_representante}}</div>
+    <div><hr><b>EL CLIENTE</b><br>{{cliente_nombre}}</div>
+  </div>
+</body>
+</html>

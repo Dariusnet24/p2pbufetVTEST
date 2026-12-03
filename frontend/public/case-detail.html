@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>BUFETE_CRIPTO · Expediente</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f5f7fa; --surface: #fff; --surface-2: #eef1f6;
+      --border: #d8dee9; --text: #0a0a0a; --text-muted: #5a6473;
+      --text-dim: #8892a3; --neon: #00a878; --plasma: #7c3aed;
+      --amber: #d97706; --danger: #dc2626; --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      background-image:
+        linear-gradient(rgba(10,10,20,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(10,10,20,0.02) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+    .navbar {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem; display: flex; justify-content: space-between;
+      align-items: center; position: sticky; top: 0; z-index: 50;
+      box-shadow: 0 2px 8px rgba(10,10,20,0.04);
+    }
+    .navbar-logo {
+      display: flex; align-items: center; gap: 0.75rem;
+      font-weight: 800; font-size: 1.1rem;
+    }
+    .logo-mark {
+      width: 32px; height: 32px; border: 2px solid var(--neon);
+      border-radius: 6px; display: flex; align-items: center;
+      justify-content: center; color: var(--neon); font-weight: 700;
+      transform: rotate(45deg); font-family: 'IBM Plex Mono', monospace;
+    }
+    .logo-mark span { transform: rotate(-45deg); }
+    .btn-back {
+      padding: 0.5rem 1rem; background: transparent;
+      border: 1.5px solid var(--neon); color: var(--neon);
+      border-radius: 8px; font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem; font-weight: 600; cursor: pointer;
+      text-transform: uppercase; text-decoration: none; transition: all 0.2s;
+    }
+    .btn-back:hover { background: var(--neon); color: white; }
+    .container { max-width: 1300px; margin: 0 auto; padding: 2rem; }
+
+    .case-header {
+      background: linear-gradient(135deg, #fff 0%, #f8fafc 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(10,10,20,0.06);
+    }
+    .case-header::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 4px;
+      background: linear-gradient(90deg, var(--neon), var(--plasma), var(--amber));
+    }
+    .case-header::after {
+      content: '';
+      position: absolute;
+      top: -50%; right: -10%; width: 400px; height: 400px;
+      background: radial-gradient(circle, color-mix(in srgb, var(--neon) 8%, transparent) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .case-code {
+      display: inline-block;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 1.5rem; font-weight: 700;
+      color: var(--neon);
+      letter-spacing: 0.05em;
+      padding: 0.4rem 1rem;
+      border: 2px dashed var(--neon);
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--neon) 5%, transparent);
+    }
+    .case-title {
+      font-size: 2rem; font-weight: 800;
+      margin: 1rem 0 0.5rem; line-height: 1.2;
+    }
+    .case-meta {
+      display: flex; flex-wrap: wrap;
+      gap: 1rem 2rem; margin-top: 1.5rem;
+      font-size: 0.9rem; color: var(--text-muted);
+    }
+    .case-meta span { display: flex; align-items: center; gap: 0.4rem; }
+
+    .badge {
+      display: inline-block; font-size: 0.75rem;
+      padding: 0.35rem 0.8rem; border-radius: 999px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 600; letter-spacing: 0.03em;
+    }
+    .badge-info { background: #dbeafe; color: #1e40af; }
+    .badge-ok { background: #d1fae5; color: #065f46; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-danger { background: #fee2e2; color: #991b1b; }
+
+    .case-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 1024px) {
+      .case-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: 0 1px 3px rgba(10,10,20,0.04);
+      margin-bottom: 1.5rem;
+    }
+    .card h2 {
+      margin: 0 0 1.25rem; font-size: 1.1rem;
+      display: flex; align-items: center; gap: 0.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .card h2 .count {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      padding: 0.15rem 0.5rem;
+      background: var(--surface-2);
+      border-radius: 999px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .timeline { position: relative; padding-left: 2rem; }
+    .timeline::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: linear-gradient(to bottom, var(--neon), var(--plasma), transparent); }
+    .timeline-item { position: relative; padding-bottom: 1.75rem; }
+    .timeline-item::before { content: ''; position: absolute; left: -2rem; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--neon); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--neon), 0 0 12px color-mix(in srgb, var(--neon) 60%, transparent); }
+    .timeline-item.internal::before { background: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 0 12px color-mix(in srgb, var(--amber) 60%, transparent); }
+    .timeline-item.status-change::before { background: var(--plasma); box-shadow: 0 0 0 1px var(--plasma), 0 0 12px color-mix(in srgb, var(--plasma) 60%, transparent); }
+    .timeline-meta { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; font-size: 0.8rem; color: var(--text-muted); font-family: 'IBM Plex Mono', monospace; }
+    .timeline-author { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; color: var(--text); }
+    .timeline-content { background: var(--surface-2); padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.9rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    .timeline-item.internal .timeline-content { background: #fef3c7; border-left: 3px solid var(--amber); }
+    .timeline-item.status-change .timeline-content { background: #ede9fe; border-left: 3px solid var(--plasma); }
+
+    /* CARPETAS VIRTUALES */
+    .folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .folder-card { background: linear-gradient(135deg, #f8fafc, #e2e8f0); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .folder-card:hover { border-color: var(--neon); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,168,120,0.1); }
+    .folder-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+    .folder-name { font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text); }
+    .folder-count { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--text-muted); margin-top: 0.25rem; }
+
+    .folder-content { display: none; padding-top: 1rem; border-top: 1px dashed var(--border); margin-top: 1rem; }
+    .folder-content.active { display: block; }
+    .back-to-folders { display: inline-flex; align-items: center; gap: 0.5rem; font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; margin-bottom: 1rem; transition: all 0.2s; }
+    .back-to-folders:hover { color: var(--neon); }
+
+    .docs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem; }
+    .doc-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem; text-align: center; cursor: pointer; transition: all 0.2s; overflow: hidden; position: relative; }
+    .doc-item:hover { border-color: var(--neon); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,168,120,0.15); }
+    .doc-thumb { width: 100%; height: 120px; object-fit: cover; border-radius: 6px; background: #e5e7eb; margin-bottom: 0.5rem; }
+    .doc-icon { font-size: 3rem; padding: 1.5rem 0; color: var(--text-dim); }
+    .doc-name { font-size: 0.75rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .doc-type { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; margin-top: 0.15rem; }
+    .doc-date { font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; color: var(--text-dim); margin-top: 0.1rem; }
+    
+    .doc-move-btn { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); color: white; border: none; border-radius: 50%; width: 24px; height: 24px; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; }
+    .doc-item:hover .doc-move-btn { opacity: 1; }
+    .doc-move-btn:hover { background: var(--neon); }
+
+    .lawyer-card { display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: var(--surface-2); border-radius: 10px; margin-bottom: 0.5rem; border: 1px solid transparent; transition: all 0.2s; }
+    .lawyer-card:hover { border-color: var(--plasma); }
+    .lawyer-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--plasma); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; overflow: hidden; flex-shrink: 0; }
+    .lawyer-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .lawyer-info { flex: 1; min-width: 0; } .lawyer-name { font-weight: 600; font-size: 0.9rem; }
+    .lawyer-email { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .payment-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: var(--surface-2); border-radius: 10px; margin-bottom: 0.5rem; font-size: 0.85rem; }
+    .payment-amount { font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 1rem; color: var(--neon); }
+
+    .appt-item { padding: 0.75rem 1rem; background: var(--surface-2); border-radius: 10px; margin-bottom: 0.5rem; border-left: 3px solid var(--neon); font-size: 0.85rem; }
+    .appt-item.presencial { border-left-color: var(--amber); }
+    .appt-title { font-weight: 600; margin-bottom: 0.25rem; }
+    .appt-meta { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; color: var(--text-muted); }
+
+    .client-info { display: flex; align-items: center; gap: 1rem; padding: 1rem; background: linear-gradient(135deg, color-mix(in srgb, var(--neon) 5%, #fff), var(--surface-2)); border-radius: 10px; margin-bottom: 1rem; }
+    .client-avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--neon); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.5rem; overflow: hidden; flex-shrink: 0; border: 3px solid white; box-shadow: 0 4px 12px color-mix(in srgb, var(--neon) 30%, transparent); }
+    .client-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .form-inline { display: flex; flex-direction: column; gap: 0.75rem; }
+    .form-inline textarea, .form-inline select, .form-inline input { padding: 0.75rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 0.9rem; resize: vertical; }
+    .form-inline textarea:focus, .form-inline select:focus, .form-inline input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px color-mix(in srgb, var(--neon) 15%, transparent); }
+
+    .btn { padding: 0.7rem 1.2rem; border-radius: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; border: none; transition: all 0.2s; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+    .btn-primary { background: var(--neon); color: white; } .btn-primary:hover:not(:disabled) { background: #009468; transform: translateY(-1px); } .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-plasma { background: var(--plasma); color: white; } .btn-plasma:hover { background: #6d28d9; }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); } .btn-ghost:hover { border-color: var(--neon); color: var(--neon); }
+
+    .upload-zone { border: 2px dashed var(--border); border-radius: 10px; padding: 1.5rem; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--surface-2); }
+    .upload-zone:hover { border-color: var(--neon); background: color-mix(in srgb, var(--neon) 3%, var(--surface-2)); }
+    .upload-zone input[type="file"] { display: none; }
+
+    .loading { text-align: center; padding: 4rem; color: var(--text-muted); font-family: 'IBM Plex Mono', monospace; }
+    .empty { text-align: center; padding: 2rem; color: var(--text-dim); font-size: 0.9rem; font-style: italic; }
+
+    .img-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: none; align-items: center; justify-content: center; z-index: 200; padding: 2rem; }
+    .img-modal.show { display: flex; } .img-modal img { max-width: 100%; max-height: 90vh; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+    .img-modal-close { position: absolute; top: 1.5rem; right: 1.5rem; background: white; border: none; width: 44px; height: 44px; border-radius: 50%; font-size: 1.5rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+    .alert { padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; display: none; font-family: 'IBM Plex Mono', monospace; font-size: 0.85rem; }
+    .alert.show { display: block; } .alert-ok { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; } .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  </style>
+</head>
+<body>
+
+<header class="navbar">
+  <div class="navbar-logo">
+    <div class="logo-mark"><span>B</span></div>
+    <div>
+      <div>BUFETE_CRIPTO</div>
+      <div class="mono" style="font-size:0.65rem;color:var(--text-dim);font-weight:400;">
+        // EXPEDIENTE_DETALLE
+      </div>
+    </div>
+  </div>
+  <a href="#" id="backLink" class="btn-back">← Volver al panel</a>
+</header>
+
+<main class="container">
+  <div id="alertOk" class="alert alert-ok"></div>
+  <div id="alertError" class="alert alert-error"></div>
+  <div id="caseContent">
+    <div class="loading">Cargando expediente...</div>
+  </div>
+</main>
+
+<!-- Modal Ver Imagen -->
+<div class="img-modal" id="imgModal">
+  <button class="img-modal-close" onclick="closeImgModal()">×</button>
+  <img id="imgModalSrc" src="" alt="Documento" />
+</div>
+
+<!-- Modal Mover Documento -->
+<div class="img-modal" id="moveDocModal" style="background: rgba(0,0,0,0.5); display:none;">
+  <div class="card" style="max-width: 400px; width: 100%; margin:0;">
+    <h2 style="margin-top:0;">📂 Mover Documento</h2>
+    <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:1rem;">Selecciona la carpeta de destino:</p>
+    
+    <form id="moveDocForm" class="form-inline">
+      <select id="moveDestination" required>
+        <option value="CITACION_CICPC">⚖️ Citaciones CICPC</option>
+        <option value="CITACION_FISCALIA">⚖️ Citaciones Fiscalía</option>
+        <option value="CONTRATO">📝 Contratos</option>
+        <option value="NDA">🤝 NDA</option>
+        <option value="PRUEBA_CLIENTE">📸 Evidencias / Pruebas</option>
+        <option value="EVIDENCIA_P2P">📸 Evidencias P2P</option>
+        <option value="COMPROBANTE_BANCARIO">🧾 Comprobantes Bancarios</option>
+        <option value="DOCUMENTO_ABOGADO">👨‍⚖️ Documentos del Abogado</option>
+        <option value="OTRO">📁 Otros</option>
+      </select>
+      
+      <div class="modal-actions" style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem;">
+        <button type="button" class="btn btn-ghost" onclick="closeMoveDocModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="moveDocSubmit">Mover</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Agendar/Editar Zoom -->
+<div class="img-modal" id="zoomModal" style="background: rgba(0,0,0,0.5); display:none;">
+  <div class="card" style="max-width: 500px; width: 100%; margin:0;">
+    <h2 style="margin-top:0;">📅 Agendar / Editar Cita Zoom</h2>
+    <form id="zoomForm" class="form-inline">
+      <input type="text" id="zmTitle" placeholder="Motivo de la reunión" required>
+      <input type="datetime-local" id="zmDate" required>
+      <input type="number" id="zmDuration" placeholder="Duración (min)" value="60" required>
+      <textarea id="zmNotes" placeholder="Notas opcionales..."></textarea>
+      <div class="modal-actions" style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem; border-top:1px solid var(--border); padding-top:1rem;">
+        <button type="button" class="btn btn-ghost" onclick="closeZoomModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="zmSubmit">Crear Reunión</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Generar Cobro -->
+<div class="img-modal" id="invoiceModal" style="background: rgba(0,0,0,0.5); display:none;">
+  <div class="card" style="max-width: 500px; width: 100%; margin:0;">
+    <h2 style="margin-top:0;">💳 Generar Cobro</h2>
+    <form id="invoiceForm" class="form-inline">
+      <input type="text" id="invConcept" placeholder="Concepto del cobro (ej: Asesoría)" required>
+      <input type="number" step="0.01" id="invAmount" placeholder="Monto en USD" required>
+      
+      <label style="font-size:0.8rem;font-weight:600;margin-top:0.5rem;">Método de Pago</label>
+      <select id="invMethod" required>
+        <option value="PAGO_MOVIL">📱 Pago Móvil</option>
+        <option value="TRANSFERENCIA">🏦 Transferencia</option>
+        <option value="BINANCE_PAY">🪙 Binance Pay</option>
+      </select>
+
+      <label style="font-size:0.8rem;font-weight:600;margin-top:0.5rem;">¿Qué datos de pago usar?</label>
+      <select id="invPaymentSource" required>
+        <option value="admin">👨‍💼 Datos del Administrador (Global)</option>
+        <option value="lawyer">👨‍⚖️ Mis datos (Abogado)</option>
+      </select>
+
+      <textarea id="invNotes" placeholder="Condiciones (opcional)..."></textarea>
+      <div class="modal-actions" style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem; border-top:1px solid var(--border); padding-top:1rem;">
+        <button type="button" class="btn btn-ghost" onclick="closeInvoiceModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="invSubmit">Generar Orden</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const API_BASE = window.location.hostname === 'localhost'
+  ? 'http://localhost:8080/api'
+  : 'https://bufete-legal-crypto.up.railway.app/api';
+
+let state = {
+  user: null, caseData: null, lawyers: [], updates: [],
+  documents: [], appointments: [], payments: [], caseId: null
+};
+
+function getToken() { try { return localStorage.getItem('token'); } catch(e) { return null; } }
+function getUser() { try { const r = localStorage.getItem('user'); return r ? JSON.parse(r) : null; } catch(e) { return null; } }
+function logout() { try { localStorage.removeItem('token'); localStorage.removeItem('user'); } catch(e) {} window.location.href = '/login.html'; }
+
+async function apiFetch(path, options = {}) {
+  const token = getToken();
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) }
+  });
+  if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error');
+  return data;
+}
+
+function showOk(msg) { const a = document.getElementById('alertOk'); a.textContent = '✅ ' + msg; a.classList.add('show'); setTimeout(() => a.classList.remove('show'), 4000); }
+function showErr(msg) { const a = document.getElementById('alertError'); a.textContent = '⚠ ' + msg; a.classList.add('show'); setTimeout(() => a.classList.remove('show'), 5000); }
+
+const STATUS_MAP = { PENDIENTE_ASIGNACION: ['⏳ Pendiente de asignación', 'badge-warn'], EN_REVISION: ['🔍 En revisión', 'badge-info'], ASIGNADO: ['👨‍⚖️ Asignado', 'badge-info'], EN_PROGRESO: ['⚙️ En progreso', 'badge-ok'], ESPERANDO_CLIENTE: ['⏸️ Esperando cliente', 'badge-warn'], CONCLUIDO: ['✅ Concluido', 'badge-ok'], ARCHIVADO: ['📦 Archivado', 'badge-info'] };
+const PRIORITY_MAP = { low: ['🟢 Baja', 'badge-info'], medium: ['🟡 Media', 'badge-warn'], high: ['🟠 Alta', 'badge-warn'], critical: ['🔴 Crítica', 'badge-danger'] };
+const UPDATE_TYPE_ICONS = { NOTA: '📝', CAMBIO_ESTATUS: '🔄', ESCRITO: '📄', LLAMADA: '📞', REUNION: '👥', DOCUMENTO: '📎', ASIGNACION: '👨‍⚖️' };
+
+function formatDate(dateStr) { if (!dateStr) return '—'; const d = new Date(dateStr); return d.toLocaleString('es-VE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+function formatDateOnly(dateStr) { if (!dateStr) return '—'; const d = new Date(dateStr); return d.toLocaleDateString('es-VE', { day: '2-digit', month: 'long', year: 'numeric' }); }
+
+function renderCaseHeader(c) {
+  const [statusText, statusClass] = STATUS_MAP[c.status] || [c.status, 'badge-info'];
+  const [priorityText, priorityClass] = PRIORITY_MAP[c.priority] || [c.priority, 'badge-info'];
+  return `<div class="case-header">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;position:relative;z-index:1;">
+        <div><span class="case-code">${c.case_code}</span><h1 class="case-title">${c.title}</h1></div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;"><span class="badge ${statusClass}">${statusText}</span><span class="badge ${priorityClass}">${priorityText}</span></div>
+      </div>
+      <div class="case-meta">
+        <span>📋 <strong>${c.case_type}</strong></span><span>📆 Abierto: ${formatDateOnly(c.opened_at)}</span><span>🔄 Actualizado: ${formatDate(c.updated_at)}</span>
+        ${c.closed_at ? `<span>🔒 Cerrado: ${formatDateOnly(c.closed_at)}</span>` : ''}
+      </div>
+    </div>`;
+}
+
+function renderClientInfo(c) {
+  const initial = (c.client_name || 'C').charAt(0).toUpperCase();
+  return `<div class="card"><h2>👤 Cliente</h2>
+      <div class="client-info">
+        <div class="client-avatar">${c.client_avatar_url ? `<img src="${c.client_avatar_url}" alt="avatar">` : initial}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;">${c.client_name}</div>
+          <div class="mono" style="font-size:0.75rem;color:var(--text-muted);">${c.client_email}</div>
+          ${c.client_phone ? `<div class="mono" style="font-size:0.75rem;color:var(--text-muted);">📞 ${c.client_phone}</div>` : ''}
+          ${c.client_document_id ? `<div class="mono" style="font-size:0.75rem;color:var(--text-muted);">🆔 ${c.client_document_id}</div>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderLawyers() {
+  if (!state.lawyers.length) return `<div class="card"><h2>👨‍⚖️ Abogados asignados <span class="count">0</span></h2><div class="empty">No hay abogados asignados aún</div></div>`;
+  return `<div class="card"><h2>👨‍⚖️ Abogados asignados <span class="count">${state.lawyers.length}</span></h2>
+      ${state.lawyers.map(l => {
+        const initial = (l.full_name || 'A').charAt(0).toUpperCase();
+        return `<div class="lawyer-card">
+            <div class="lawyer-avatar">${l.avatar_url ? `<img src="${l.avatar_url}" alt="avatar">` : initial}</div>
+            <div class="lawyer-info"><div class="lawyer-name">${l.full_name} ${l.is_lead ? '<span class="badge badge-ok" style="margin-left:0.5rem;font-size:0.6rem;">PRINCIPAL</span>' : ''}</div><div class="lawyer-email">${l.email}</div></div>
+          </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function renderTimeline() {
+  if (!state.updates.length) return `<div class="card"><h2>📋 Bitácora de actuaciones <span class="count">0</span></h2><div class="empty">Sin actuaciones registradas</div></div>`;
+  return `<div class="card"><h2>📋 Bitácora de actuaciones <span class="count">${state.updates.length}</span></h2>
+      <div class="timeline">${state.updates.map(u => {
+        const icon = UPDATE_TYPE_ICONS[u.update_type] || '📝';
+        const itemClass = u.is_internal ? 'internal' : (u.update_type === 'CAMBIO_ESTATUS' ? 'status-change' : '');
+        return `<div class="timeline-item ${itemClass}">
+            <div class="timeline-meta"><span class="timeline-author">${icon} ${u.author_name || 'Sistema'}</span><span>·</span><span>${formatDate(u.created_at)}</span>${u.is_internal ? '<span style="color:var(--amber);font-weight:600;">🔒 INTERNO</span>' : ''}</div>
+            <div class="timeline-content">${u.content}</div>
+          </div>`;
+      }).join('')}</div>
+    </div>`;
+}
+
+// 🔥 RENDERIZADO DE CARPETAS VIRTUALES CON FECHA Y CATEGORÍA
+function renderDocuments() {
+  if (!state.documents.length) return `<div class="card"><h2>📎 Documentos <span class="count">0</span></h2><div class="empty">Sin documentos adjuntos</div></div>`;
+
+  const grupos = {};
+  state.documents.forEach(d => {
+    const tipo = d.doc_type || 'OTRO';
+    if (!grupos[tipo]) grupos[tipo] = [];
+    grupos[tipo].push(d);
+  });
+
+  const canManage = ['admin', 'lawyer'].includes(state.user.role);
+
+  const carpetasHTML = Object.keys(grupos).map(tipo => {
+    const items = grupos[tipo];
+    let icono = '📁'; let nombreCorto = tipo;
+    if (tipo.includes('CITACION')) { icono = '⚖️'; nombreCorto = 'Citaciones'; }
+    else if (tipo.includes('CONTRATO') || tipo === 'NDA') { icono = '📝'; nombreCorto = 'Contratos'; }
+    else if (tipo.includes('PRUEBA') || tipo.includes('EVIDENCIA')) { icono = '📸'; nombreCorto = 'Evidencias'; }
+    else if (tipo.includes('COMPROBANTE')) { icono = '🧾'; nombreCorto = 'Comprobantes'; }
+    return `
+      <div class="folder-card" onclick="abrirCarpeta('${tipo}')">
+        <div class="folder-icon">${icono}</div>
+        <div class="folder-name">${nombreCorto}</div>
+        <div class="folder-count">${items.length} archivo(s)</div>
+      </div>
+    `;
+  }).join('');
+
+  const contenidosHTML = Object.keys(grupos).map(tipo => {
+    const items = grupos[tipo];
+    return `
+      <div class="folder-content" id="folder-${tipo}">
+        <div class="back-to-folders" onclick="cerrarCarpetas()">← Volver a las carpetas</div>
+        <div class="docs-grid">
+          ${items.map(d => {
+            const isImage = d.mime_type && d.mime_type.startsWith('image/');
+            const thumb = d.imgbb_thumb_url || d.imgbb_url;
+            return `
+              <div class="doc-item">
+                ${canManage ? `<button class="doc-move-btn" title="Mover de carpeta" onclick="event.stopPropagation(); openMoveDocModal(${d.id})">⇄</button>` : ''}
+                <div onclick="openDocument('${d.imgbb_url}', '${d.mime_type}')" style="width:100%; height:100%;">
+                  ${isImage ? `<img class="doc-thumb" src="${thumb}" alt="${d.original_name}" loading="lazy">` : `<div class="doc-icon">📄</div>`}
+                  <div class="doc-name" title="${d.original_name}">${d.original_name}</div>
+                  <!-- 🔥 FECHA Y CATEGORÍA -->
+                  <div class="doc-type">${d.doc_type}</div>
+                  <div class="doc-date">${formatDateOnly(d.created_at)}</div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="card">
+      <h2>📎 Bóveda de Documentos <span class="count">${state.documents.length}</span></h2>
+      <div id="folderView" class="folder-grid">${carpetasHTML}</div>
+      <div id="folderContents" style="display:none;">${contenidosHTML}</div>
+    </div>
+  `;
+}
+
+window.abrirCarpeta = (tipo) => {
+  document.getElementById('folderView').style.display = 'none';
+  document.getElementById('folderContents').style.display = 'block';
+  document.querySelectorAll('.folder-content').forEach(el => el.classList.remove('active'));
+  document.getElementById(`folder-${tipo}`).classList.add('active');
+};
+
+window.cerrarCarpetas = () => {
+  document.getElementById('folderView').style.display = 'grid';
+  document.getElementById('folderContents').style.display = 'none';
+  document.querySelectorAll('.folder-content').forEach(el => el.classList.remove('active'));
+};
+
+// 🔥 MODAL PARA MOVER DOCUMENTO
+let currentDocToMove = null;
+window.openMoveDocModal = (docId) => {
+  currentDocToMove = docId;
+  document.getElementById('moveDestination').value = ''; // Resetea
+  document.getElementById('moveDocModal').style.display = 'flex';
+};
+window.closeMoveDocModal = () => {
+  document.getElementById('moveDocModal').style.display = 'none';
+  currentDocToMove = null;
+};
+
+document.getElementById('moveDocForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!currentDocToMove) return;
+
+  const newType = document.getElementById('moveDestination').value;
+  const btn = document.getElementById('moveDocSubmit');
+  btn.disabled = true; btn.textContent = '⏳...';
+
+  try {
+    await apiFetch(`/documents/${currentDocToMove}/move`, {
+      method: 'PUT',
+      body: JSON.stringify({ new_type: newType })
+    });
+    alert('✅ Documento movido correctamente');
+    closeMoveDocModal();
+    await loadCase(); // Recarga la vista
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Mover';
+  }
+};
+
+function renderAppointments() {
+  const canManage = ['admin', 'lawyer'].includes(state.user.role);
+  let addBtn = '';
+  if (canManage) {
+    addBtn = `<button class="btn btn-primary" style="width:100%;margin-top:1rem;" onclick="openZoomModal()">📅 Agendar Cita Zoom</button>`;
+  }
+
+  if (!state.appointments.length) {
+    return `<div class="card"><h2>📅 Citas <span class="count">0</span></h2><div class="empty">Sin citas programadas</div>${addBtn}</div>`;
+  }
+  return `<div class="card"><h2>📅 Citas <span class="count">${state.appointments.length}</span></h2>
+      ${state.appointments.map(a => {
+        const isZoom = a.appointment_type === 'ZOOM';
+        let actions = '';
+        if (canManage && isZoom) {
+          actions = `
+            <div style="margin-top:0.5rem;display:flex;gap:0.5rem;">
+              <button class="btn btn-ghost" style="flex:1;font-size:0.65rem;" onclick="openEditZoomModal(${a.id})">✏️ Editar</button>
+              <button class="btn btn-ghost" style="flex:1;font-size:0.65rem;color:var(--danger);border-color:var(--danger);" onclick="deleteZoomAppointment(${a.id})">🗑️ Eliminar</button>
+            </div>`;
+        }
+        return `<div class="appt-item ${!isZoom ? 'presencial' : ''}">
+            <div class="appt-title">${isZoom ? '🖥️' : '🏛️'} ${a.title}</div>
+            <div class="appt-meta">📅 ${formatDate(a.scheduled_at)} · ${a.duration_min || 60} min</div>
+            ${a.agency_name ? `<div class="appt-meta">🏢 ${a.agency_name}</div>` : ''}
+            ${a.zoom_url ? `<div style="margin-top:0.4rem;"><a href="${a.zoom_url}" target="_blank" style="color:var(--neon);font-family:IBM Plex Mono,monospace;font-size:0.75rem;">→ Entrar a Zoom</a></div>` : ''}
+            ${actions}
+          </div>`;
+      }).join('')}
+      ${addBtn}
+    </div>`;
+}
+
+function renderPayments() {
+  const canManage = ['admin', 'lawyer'].includes(state.user.role);
+  let addBtn = '';
+  if (canManage) {
+    addBtn = `<button class="btn btn-primary" style="width:100%;margin-top:1rem;" onclick="openInvoiceModal()">💳 Generar Cobro</button>`;
+  }
+
+  if (!state.payments.length) {
+    return `<div class="card"><h2>💳 Pagos <span class="count">0</span></h2><div class="empty">Sin pagos registrados</div>${addBtn}</div>`;
+  }
+  return `<div class="card"><h2>💳 Pagos <span class="count">${state.payments.length}</span></h2>
+      ${state.payments.map(p => `
+        <div class="payment-item">
+          <div>
+            <div style="font-weight:600;">${p.concept}</div>
+            <div class="mono" style="font-size:0.7rem;color:var(--text-muted);">
+              ${p.method} · ${formatDate(p.created_at)}
+              ${p.is_opening_fee ? ' · <span style="color:var(--amber);">APERTURA</span>' : ''}
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div class="payment-amount">$${p.amount_usd}</div>
+            <span class="badge ${p.status === 'APROBADO' ? 'badge-ok' : p.status === 'PENDIENTE' ? 'badge-warn' : p.status === 'REPORTADO' ? 'badge-info' : p.status === 'CANCELADO' ? 'badge-danger' : 'badge-danger'}" style="font-size:0.6rem;">${p.status}</span>
+            ${canManage && p.status === 'PENDIENTE' ? `
+              <button class="btn btn-ghost" style="margin-top:0.5rem;font-size:0.65rem;color:var(--danger);border-color:var(--danger);" onclick="cancelInvoice(${p.id})">
+                🗑️ Cancelar
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('')}
+      ${addBtn}
+    </div>`;
+}
+
+function renderAddUpdateForm() {
+  const canAdd = ['admin', 'lawyer'].includes(state.user.role);
+  if (!canAdd) return '';
+  return `<div class="card"><h2>➕ Agregar actuación</h2>
+      <form id="updateForm" class="form-inline">
+        <select id="updateType"><option value="NOTA">📝 Nota</option><option value="ESCRITO">📄 Escrito</option><option value="LLAMADA">📞 Llamada</option><option value="REUNION">👥 Reunión</option><option value="DOCUMENTO">📎 Documento</option></select>
+        <textarea id="updateContent" rows="3" placeholder="Describe la actuación..." required minlength="3"></textarea>
+        <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.85rem;color:var(--text-muted);"><input type="checkbox" id="updateInternal"> Marcar como interno</label>
+        <button type="submit" class="btn btn-primary" id="updateSubmitBtn">💾 Guardar actuación</button>
+      </form>
+    </div>`;
+}
+
+function renderUploadZone() {
+  return `<div class="card"><h2>⬆️ Subir documento</h2>
+      <form id="uploadForm">
+        <select id="uploadDocType" style="width:100%;padding:0.75rem;margin-bottom:0.75rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-family:inherit;">
+          <option value="CITACION_CICPC">Citación CICPC</option><option value="CITACION_FISCALIA">Citación Fiscalía</option><option value="COMPROBANTE_BANCARIO">Comprobante bancario</option><option value="EVIDENCIA_P2P">Evidencia P2P/OTC</option><option value="PRUEBA_CLIENTE">Prueba del cliente</option><option value="DOCUMENTO_ABOGADO">Documento del abogado</option><option value="CONTRATO">Contrato</option><option value="NDA">NDA</option><option value="OTRO">Otro</option>
+        </select>
+        <label class="upload-zone" for="uploadFile">
+          <div style="font-size:2rem;margin-bottom:0.5rem;">📎</div><div style="font-weight:600;margin-bottom:0.25rem;">Selecciona o arrastra un archivo</div><div class="mono" style="font-size:0.75rem;color:var(--text-muted);">PNG, JPG, WEBP, PDF · máx 10MB</div>
+          <input type="file" id="uploadFile" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" /><div id="uploadFileName" class="mono" style="font-size:0.75rem;margin-top:0.75rem;color:var(--neon);"></div>
+        </label>
+        <button type="submit" class="btn btn-primary" id="uploadBtn" style="width:100%;margin-top:0.75rem;">▸ Subir a la bóveda</button>
+      </form>
+    </div>`;
+}
+
+function renderFull() {
+  const c = state.caseData; const container = document.getElementById('caseContent');
+  
+  const descripcionCliente = c.description ? `
+    <div class="card" style="margin-top: 1.5rem;">
+      <h2>📝 Relato del Cliente</h2>
+      <div class="timeline-content" style="background: #f8fafc; border: 1px solid var(--border); font-size: 0.95rem; color: var(--text-muted);">
+        ${c.description.replace(/\n/g, '<br>')}
+      </div>
+    </div>
+  ` : '';
+
+  container.innerHTML = `
+    ${renderCaseHeader(c)}
+    <div class="case-grid">
+      <div>
+        ${descripcionCliente}
+        ${renderTimeline()}
+        ${renderDocuments()}
+        ${renderAddUpdateForm()}
+      </div>
+      <div>
+        ${renderClientInfo(c)}
+        ${renderLawyers()}
+        ${renderAppointments()}
+        ${renderPayments()}
+        ${renderUploadZone()}
+      </div>
+    </div>
+  `;
+  bindForms();
+}
+
+function bindForms() {
+  const updateForm = document.getElementById('updateForm');
+  if (updateForm) {
+    updateForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); const btn = document.getElementById('updateSubmitBtn'); btn.disabled = true; btn.textContent = '⏳ Guardando...';
+      try { await apiFetch(`/cases/${state.caseId}/updates`, { method: 'POST', body: JSON.stringify({ update_type: document.getElementById('updateType').value, content: document.getElementById('updateContent').value, is_internal: document.getElementById('updateInternal').checked }) }); showOk('Actuación registrada'); await loadCase(); }
+      catch (err) { showErr(err.message); } finally { btn.disabled = false; btn.textContent = '💾 Guardar actuación'; }
+    });
+  }
+  const uploadFile = document.getElementById('uploadFile');
+  if (uploadFile) { uploadFile.addEventListener('change', () => { const f = uploadFile.files[0]; document.getElementById('uploadFileName').textContent = f ? `📎 ${f.name} (${(f.size / 1024).toFixed(1)} KB)` : ''; }); }
+  const uploadForm = document.getElementById('uploadForm');
+  if (uploadForm) {
+    uploadForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); const fileInput = document.getElementById('uploadFile'); const file = fileInput.files[0];
+      if (!file) { showErr('Selecciona un archivo'); return; } if (file.size > 10 * 1024 * 1024) { showErr('El archivo supera 10MB'); return; }
+      const btn = document.getElementById('uploadBtn'); btn.disabled = true; btn.textContent = '⏳ Subiendo...';
+      const fd = new FormData(); fd.append('file', file); fd.append('case_id', state.caseId); fd.append('doc_type', document.getElementById('uploadDocType').value);
+      try { const token = getToken(); const res = await fetch(`${API_BASE}/documents/upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Error'); showOk('Documento subido'); fileInput.value = ''; document.getElementById('uploadFileName').textContent = ''; await loadCase(); }
+      catch (err) { showErr(err.message); } finally { btn.disabled = false; btn.textContent = '▸ Subir a la bóveda'; }
+    });
+  }
+}
+
+async function loadCase() {
+  const container = document.getElementById('caseContent');
+  try {
+    const data = await apiFetch(`/cases/${state.caseId}`);
+    state.caseData = data.case; state.lawyers = data.lawyers || []; state.updates = data.updates || []; state.documents = data.documents || []; state.appointments = data.appointments || []; state.payments = data.payments || [];
+    renderFull();
+  } catch (err) { container.innerHTML = `<div class="card"><div style="color:var(--danger);">⚠ ${err.message}</div></div>`; }
+}
+
+window.openDocument = (url, mime) => { const modal = document.getElementById('imgModal'); const img = document.getElementById('imgModalSrc'); if (mime && mime.startsWith('image/')) { img.src = url; modal.classList.add('show'); } else { window.open(url, '_blank'); } };
+window.closeImgModal = () => { document.getElementById('imgModal').classList.remove('show'); };
+document.getElementById('imgModal').addEventListener('click', (e) => { if (e.target.id === 'imgModal') closeImgModal(); });
+
+// --- Lógica de Zoom ---
+window.openZoomModal = () => { 
+  document.getElementById('zoomForm').reset(); 
+  document.getElementById('zoomModal').dataset.editId = ''; 
+  document.getElementById('zmSubmit').textContent = 'Crear Reunión'; 
+  document.getElementById('zoomModal').style.display = 'flex'; 
+};
+window.closeZoomModal = () => document.getElementById('zoomModal').style.display = 'none';
+
+window.openEditZoomModal = (appointmentId) => {
+  const appt = state.appointments.find(a => a.id === appointmentId);
+  if (!appt) return;
+  document.getElementById('zmTitle').value = appt.title;
+  const d = new Date(appt.scheduled_at);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  document.getElementById('zmDate').value = d.toISOString().slice(0, 16);
+  document.getElementById('zmDuration').value = appt.duration_min;
+  document.getElementById('zmNotes').value = appt.notes || '';
+  
+  document.getElementById('zoomModal').dataset.editId = appointmentId;
+  document.getElementById('zmSubmit').textContent = 'Guardar Cambios';
+  document.getElementById('zoomModal').style.display = 'flex';
+};
+
+document.getElementById('zoomForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('zmSubmit');
+  const editId = document.getElementById('zoomModal').dataset.editId;
+  btn.disabled = true; btn.textContent = '⏳...';
+  
+  const payload = {
+    case_id: state.caseId,
+    client_id: state.caseData.client_id,
+    title: document.getElementById('zmTitle').value,
+    scheduled_at: document.getElementById('zmDate').value,
+    duration_min: document.getElementById('zmDuration').value,
+    notes: document.getElementById('zmNotes').value
+  };
+
+  try {
+    if (editId) {
+      await apiFetch(`/cases/${state.caseId}/zoom-appointments/${editId}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+    } else {
+      await apiFetch(`/cases/${state.caseId}/zoom-appointments`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    }
+    closeZoomModal();
+    await loadCase();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    btn.disabled = false; 
+    btn.textContent = editId ? 'Guardar Cambios' : 'Crear Reunión';
+  }
+};
+
+window.deleteZoomAppointment = async (appointmentId) => {
+  if (!confirm('¿Estás seguro de eliminar esta cita de Zoom?')) return;
+  try {
+    await apiFetch(`/cases/${state.caseId}/zoom-appointments/${appointmentId}`, {
+      method: 'DELETE'
+    });
+    alert('✅ Cita eliminada');
+    await loadCase();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+};
+
+// --- Lógica de Cobros ---
+window.openInvoiceModal = () => { document.getElementById('invoiceForm').reset(); document.getElementById('invoiceModal').style.display = 'flex'; };
+window.closeInvoiceModal = () => document.getElementById('invoiceModal').style.display = 'none';
+
+document.getElementById('invoiceForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('invSubmit');
+  btn.disabled = true; btn.textContent = '⏳...';
+  try {
+    await apiFetch(`/cases/${state.caseId}/invoices`, {
+      method: 'POST',
+      body: JSON.stringify({
+        client_id: state.caseData.client_id,
+        amount_usd: Number(document.getElementById('invAmount').value),
+        concept: document.getElementById('invConcept').value,
+        method: document.getElementById('invMethod').value,
+        payment_source: document.getElementById('invPaymentSource').value,
+        notes: document.getElementById('invNotes').value
+      })
+    });
+    closeInvoiceModal();
+    await loadCase();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Generar Orden';
+  }
+};
+
+window.cancelInvoice = async (orderId) => {
+  if (!confirm('¿Estás seguro de cancelar este cobro? Quedará en el historial como CANCELADO.')) return;
+  try {
+    await apiFetch(`/cases/${state.caseId}/invoices/${orderId}/cancel`, {
+      method: 'PATCH'
+    });
+    alert('✅ Cobro cancelado');
+    await loadCase();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+};
+
+// Init
+(function init() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlToken = urlParams.get('token');
+  
+  if (urlToken) localStorage.setItem('token', urlToken);
+
+  const token = getToken();
+  const user = getUser();
+  
+  if (!user && token) localStorage.setItem('user', JSON.stringify({ role: 'admin', email: 'admin@bufete.com' }));
+
+  if (!token || !getUser()) { 
+    document.getElementById('caseContent').innerHTML = `
+      <div class="card" style="text-align:center;padding:3rem;">
+        <div style="font-size:3rem;margin-bottom:1rem;">🔒</div>
+        <h2 style="justify-content:center;border:none;">Sesión expirada</h2>
+        <p style="color:var(--text-muted);margin-bottom:1.5rem;">Debes iniciar sesión nuevamente.</p>
+        <a href="/login.html" class="btn btn-primary" style="display:inline-flex;">▸ Ir al Login</a>
+      </div>`;
+    return; 
+  }
+
+  state.user = getUser();
+
+  let caseId = Number(urlParams.get('id'));
+
+  if (!caseId) {
+    caseId = Number(localStorage.getItem('last_case_id'));
+    const savedToken = localStorage.getItem('last_case_token');
+    if (savedToken) localStorage.setItem('token', savedToken);
+  }
+
+  if (!caseId && window.location.hash) {
+    const hashParams = new URLSearchParams(window.location.hash.replace('#', '?'));
+    caseId = Number(hashParams.get('id'));
+  }
+
+  if (!caseId) {
+    document.getElementById('caseContent').innerHTML =
+      `<div class="card" style="text-align:center;padding:3rem;">
+        <div style="font-size:3rem;margin-bottom:1rem;">🔍</div>
+        <h2 style="justify-content:center;border:none;color:var(--danger);">Falta el ID del expediente</h2>
+        <p style="color:var(--text-muted);margin-bottom:1rem;">La URL no contiene el parámetro <code>?id=</code>.</p>
+        <div class="mono" style="background:var(--surface-2);padding:0.75rem;border-radius:8px;font-size:0.8rem;word-break:break-all;margin-bottom:1.5rem;">${window.location.href}</div>
+        <a href="/dashboard-admin.html" class="btn btn-primary" style="display:inline-flex;">← Volver al panel</a>
+      </div>`;
+    return;
+  }
+
+  state.caseId = caseId;
+  const link = document.getElementById('backLink');
+  const userRole = getUser().role;
+  if (userRole === 'admin') link.href = '/dashboard-admin.html'; else if (userRole === 'lawyer') link.href = '/dashboard-lawyer.html'; else link.href = '/dashboard-client.html';
+
+  loadCase();
+})();
+</script>
+</body>
+</html>
