@@ -184,7 +184,38 @@ Errores:
 | `413` | Archivo > 10 MB |
 | `415` | Tipo no permitido o contenido falso (magic bytes) |
 
-### 3.3 Consultar una orden
+### 3.3 Cobros generados desde el expediente (admin/abogado)
+
+```http
+POST /api/cases/7/invoices
+Authorization: Bearer <admin o abogado asignado>
+Content-Type: application/json
+
+{
+  "amount_usd": 50,
+  "concept": "Asesoría Express",
+  "method": "BINANCE_PAY",
+  "payment_source": "admin"
+}
+```
+
+- **Admin**: siempre usa los datos globales de **Config Pagos** (aunque envíe
+  `payment_source: "lawyer"`), para evitar el error “El abogado no ha
+  configurado sus datos de pago”.
+- **Abogado**: puede usar `payment_source: "lawyer"` (sus datos de
+  *Mi Perfil → Mis Datos de Cobro*) o `"admin"` (datos globales).
+- Si el método elegido está deshabilitado o sin datos, responde `400` con un
+  mensaje que indica exactamente qué configurar. **No se crea una orden con
+  instrucciones vacías.**
+- El `client_id` se toma siempre del expediente, nunca del body.
+- Cancelar: `PATCH /api/cases/7/invoices/:orderId/cancel`
+  (solo órdenes `PENDIENTE`; estado final `CANCELADO`).
+
+> Si ves `Too many bind parameters` o “El abogado no ha configurado…” en
+> producción, el backend desplegado es una versión anterior. Verifica que
+> Railway esté desplegando el commit con `backend/services/storage/` incluido.
+
+### 3.4 Consultar una orden
 
 ```http
 GET /api/payments/99
@@ -194,13 +225,13 @@ Authorization: Bearer <token>
 Permitido al dueño, a un admin o a un abogado con acceso al caso. Incluye
 `proof` (metadatos del comprobante) y `can_report`.
 
-### 3.4 Mis órdenes
+### 3.5 Mis órdenes
 
 ```http
 GET /api/payments/mine
 ```
 
-### 3.5 Revisar (admin)
+### 3.6 Revisar (admin)
 
 ```http
 POST /api/payments/99/review
@@ -215,7 +246,7 @@ Content-Type: application/json
 - Devuelve `{ order_id, status, user_activated }`.
 - Si era cobro de apertura y se aprueba, activa al cliente.
 
-### 3.6 Descargar el comprobante
+### 3.7 Descargar el comprobante
 
 ```http
 GET /api/documents/321/download
@@ -225,7 +256,7 @@ Authorization: Bearer <token o admin>
 El backend verifica que el solicitante sea el dueño del pago/caso, el abogado
 asignado o un admin. No hay URL pública.
 
-### 3.7 Pago desde el enlace de activación (sin sesión)
+### 3.8 Pago desde el enlace de activación (sin sesión)
 
 ```http
 GET  /api/auth/activation-payment/:token
