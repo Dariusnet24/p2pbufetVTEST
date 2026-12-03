@@ -671,7 +671,7 @@ function renderAddUpdateForm() {
 
 function renderStorageInfo(c) {
   const used = Number(c.storage_used_mb || 0);
-  const limit = Number(c.storage_limit_mb || 100);
+  const limit = Number(c.storage_limit_mb || 30);
   const percent = Number(c.storage_percent || 0);
   const isAdmin = state.user.role === 'admin';
   const barColor = percent >= 90 ? 'var(--danger)' : percent >= 70 ? 'var(--amber)' : 'var(--neon)';
@@ -704,7 +704,7 @@ function renderStorageInfo(c) {
 function renderUploadZone() {
   const c = state.caseData || {};
   const used = Number(c.storage_used_mb || 0);
-  const limit = Number(c.storage_limit_mb || 100);
+  const limit = Number(c.storage_limit_mb || 30);
   const closed = ['ARCHIVADO', 'CONCLUIDO'].includes(c.status);
   const canUpload = !(closed && state.user.role !== 'admin');
 
@@ -833,7 +833,7 @@ document.getElementById('imgModal').addEventListener('click', (e) => { if (e.tar
 
 // --- Acciones de administrador sobre el expediente ---
 window.changeCaseLimit = async () => {
-  const current = Number(state.caseData && state.caseData.storage_limit_mb) || 100;
+  const current = Number(state.caseData && state.caseData.storage_limit_mb) || 30;
   const raw = prompt(
     `Límite de almacenamiento del caso en MB (1 a 10240).\nActual: ${current} MB`,
     String(current)

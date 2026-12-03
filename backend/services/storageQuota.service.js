@@ -5,7 +5,7 @@
 
 const { pool } = require('../config/db');
 
-const DEFAULT_LIMIT_MB = 100;
+const DEFAULT_LIMIT_MB = 30;
 const MAX_LIMIT_MB = 10240; // 10 GB por caso, configurable por admin
 
 function httpError(status, message, code, details) {

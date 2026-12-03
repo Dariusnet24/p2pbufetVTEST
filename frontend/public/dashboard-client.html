@@ -337,7 +337,7 @@ function renderCases() {
           <li><span>📋</span><span>${esc(cs.case_type)}</span></li>
           <li><span>⚡</span><span>Prioridad: ${esc(cs.priority)}</span></li>
           <li><span>👨‍⚖️</span><span>Abogados: ${esc(cs.lawyers_count || 0)}</span></li>
-          <li><span>💾</span><span>${(Number(cs.storage_used_bytes || 0) / 1048576).toFixed(1)} / ${esc(cs.storage_limit_mb || 100)} MB</span></li>
+          <li><span>💾</span><span>${(Number(cs.storage_used_bytes || 0) / 1048576).toFixed(1)} / ${esc(cs.storage_limit_mb || 30)} MB</span></li>
           <li><span>📆</span><span>${esc(new Date(cs.updated_at).toLocaleDateString('es-VE'))}</span></li>
         </ul>
         <button class="btn btn-ghost" style="margin-top:1rem;width:100%;"

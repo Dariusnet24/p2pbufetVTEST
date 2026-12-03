@@ -61,7 +61,7 @@ Respuesta:
 ## 3. Cuota de almacenamiento por caso
 
 Cada caso tiene un límite propio (`cases.storage_limit_mb`), por defecto
-**100 MB**. El plan de Railway tiene un total de 5 GB; reparte ese espacio
+**30 MB**. El plan de Railway tiene un total de 5 GB; reparte ese espacio
 entre casos según lo que cobres a cada cliente.
 
 ### Cambiar el límite (admin)
@@ -105,7 +105,7 @@ Respuesta:
 - Si intenta subir un archivo que supera el límite, el backend responde
   `413 STORAGE_QUOTA_EXCEEDED` y el mensaje:
 
-  > El expediente alcanzó su límite de almacenamiento (100 MB). Usado: 98.4 MB;
+  > El expediente alcanzó su límite de almacenamiento (30 MB). Usado: 28.4 MB;
   > este archivo: 4.2 MB. Contacta al bufete para ampliar la capacidad de tu caso.
 
 El cliente debe contactarte; tú subes el límite y él puede volver a subir.

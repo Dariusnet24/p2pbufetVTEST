@@ -525,13 +525,13 @@ function renderCases() {
         <li><span>📋</span><span>${esc(cs.case_type)}</span></li>
         <li><span>⚡</span><span>Prioridad: ${esc(cs.priority)}</span></li>
         <li><span>👨‍⚖️</span><span>Abogados: ${esc(cs.lawyers_count || 0)}</span></li>
-        <li><span>💾</span><span>${(Number(cs.storage_used_bytes || 0) / 1048576).toFixed(1)} / ${esc(cs.storage_limit_mb || 100)} MB</span></li>
+        <li><span>💾</span><span>${(Number(cs.storage_used_bytes || 0) / 1048576).toFixed(1)} / ${esc(cs.storage_limit_mb || 30)} MB</span></li>
       </ul>
       <div style="margin-top:1rem;display:flex;flex-wrap:wrap;gap:0.25rem;">
         <button onclick="guardarYAbrirCaso(${Number(cs.id)})" class="btn btn-primary">Ver</button>
         <button class="btn btn-warn" onclick="openAssignModal(${Number(cs.id)})">Asignar abogado</button>
         <button class="btn btn-ghost" onclick="openStatusModal(${Number(cs.id)})">Cambiar estado</button>
-        <button class="btn btn-ghost" onclick="changeCaseLimit(${Number(cs.id)}, ${Number(cs.storage_limit_mb || 100)})">⚙️ Límite MB</button>
+        <button class="btn btn-ghost" onclick="changeCaseLimit(${Number(cs.id)}, ${Number(cs.storage_limit_mb || 30)})">⚙️ Límite MB</button>
         <button class="btn btn-warn" onclick="archiveCase(${Number(cs.id)}, '${esc(cs.case_code)}')" ${cs.status === 'ARCHIVADO' ? 'disabled' : ''}>📦 Archivar</button>
         <button class="btn btn-danger" onclick="deleteCase(${Number(cs.id)}, '${esc(cs.case_code)}')">🗑️ Borrar</button>
       </div>

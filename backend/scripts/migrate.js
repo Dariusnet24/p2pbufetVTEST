@@ -35,7 +35,7 @@ async function tableExists(conn, table) {
 
 async function columnInfo(conn, table, column) {
   const [rows] = await conn.execute(
-    `SELECT IS_NULLABLE, COLUMN_TYPE FROM information_schema.COLUMNS
+    `SELECT IS_NULLABLE, COLUMN_TYPE, COLUMN_DEFAULT FROM information_schema.COLUMNS
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
       LIMIT 1`,
     [table, column]
@@ -134,8 +134,22 @@ async function main() {
     conn,
     'cases',
     'storage_limit_mb',
-    'INT UNSIGNED NOT NULL DEFAULT 100'
+    'INT UNSIGNED NOT NULL DEFAULT 30'
   );
+
+  // Si la columna ya existía con el default anterior (100), lo actualiza a 30
+  // sin tocar los límites personalizados de cada expediente.
+  const limitColumn = await columnInfo(conn, 'cases', 'storage_limit_mb');
+  if (limitColumn && Number(limitColumn.COLUMN_DEFAULT) !== 30) {
+    log('~ cases.storage_limit_mb: default 30 MB');
+    if (!DRY_RUN) {
+      await conn.query(
+        'ALTER TABLE `cases` MODIFY COLUMN `storage_limit_mb` INT UNSIGNED NOT NULL DEFAULT 30'
+      );
+    }
+  } else if (limitColumn) {
+    log('= cases.storage_limit_mb ya tiene default 30 MB');
+  }
 
   // ------------------------------------------------------------------
   // 1) users: perfil, avatar propio, revocación de sesiones, activación
