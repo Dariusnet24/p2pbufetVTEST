@@ -60,6 +60,24 @@
     .loading { text-align: center; padding: 4rem; color: var(--text-muted);
       font-family: 'IBM Plex Mono', monospace; grid-column: 1/-1; }
 
+    .fin-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:1rem; margin-top:1.5rem; }
+    .virt-card { border-radius:18px; padding:1.15rem 1.3rem; color:#e2e8f0; background:linear-gradient(135deg,#0f172a,#1e293b); border:1px solid rgba(148,163,184,.2); box-shadow:0 12px 32px rgba(2,6,23,.18); position:relative; overflow:hidden; }
+    .virt-card::after { content:''; position:absolute; width:140px; height:140px; border-radius:50%; background:rgba(56,189,248,.13); right:-50px; top:-60px; }
+    .virt-card .label { font-family:'IBM Plex Mono',monospace; font-size:.65rem; text-transform:uppercase; letter-spacing:.08em; color:#94a3b8; }
+    .virt-card .amount { font-size:1.8rem; font-weight:800; margin-top:.3rem; letter-spacing:-.03em; }
+    .virt-card .note { font-size:.68rem; color:#94a3b8; margin-top:.2rem; }
+    .virt-card.green { background:linear-gradient(135deg,#052e16,#14532d); }
+    .virt-card.red { background:linear-gradient(135deg,#450a0a,#7f1d1d); }
+    .virt-card.amber { background:linear-gradient(135deg,#451a03,#78350f); }
+    .fin-table { width:100%; border-collapse:collapse; background:#fff; border-radius:14px; overflow:hidden; font-size:.8rem; }
+    .fin-table th { background:var(--surface-2); padding:.6rem .7rem; text-align:left; font-family:'IBM Plex Mono',monospace; font-size:.62rem; text-transform:uppercase; color:var(--text-muted); }
+    .fin-table td { padding:.6rem .7rem; border-bottom:1px solid var(--border); }
+    .fin-badge { display:inline-block; padding:.15rem .45rem; border-radius:999px; font-family:'IBM Plex Mono',monospace; font-size:.6rem; font-weight:700; }
+    .fin-badge.pending { background:#fef3c7; color:#92400e; }
+    .fin-badge.debt { background:#fee2e2; color:#991b1b; }
+    .fin-badge.paid { background:#dcfce7; color:#166534; }
+    .fin-badge.void { background:#e2e8f0; color:#475569; }
+
     /* Menú de usuario */
     .user-menu-wrap { position: relative; display: flex; align-items: center; gap: 0.75rem; }
     .user-trigger { display: flex; align-items: center; gap: 0.5rem;
@@ -134,7 +152,14 @@
 
 <main class="container">
   <div class="page-header">
-    <h1>Mis Casos Asignados</h1>
+    <h1>Panel del Abogado</h1>
+    <p>// Tus casos, tu tabulador y lo que debes a la página</p>
+  </div>
+
+  <section id="financeArea"><div class="loading">Cargando balance...</div></section>
+
+  <div class="page-header" style="margin-top:2rem;">
+    <h1 style="font-size:1.35rem;">Mis Casos Asignados</h1>
     <p>// Solo ves los casos que el administrador te ha asignado</p>
   </div>
 
@@ -147,7 +172,7 @@
 <script>
 const API_BASE = window.BufeteAPI.API_BASE;
 
-const state = { user: null, cases: [] };
+const state = { user: null, cases: [], finance: null };
 
 function getToken() { return window.BufeteAPI.getToken(); }
 function getUser() { return window.BufeteAPI.getUser(); }
@@ -164,6 +189,69 @@ const STATUS_MAP = {
   CONCLUIDO: ['Concluido', 'badge-ok'],
   ARCHIVADO: ['Archivado', 'badge-info']
 };
+
+function fmtUsd(n) { return '$' + Number(n || 0).toFixed(2); }
+
+function commissionBadge(status) {
+  const map = { PENDIENTE: ['pending', 'Pendiente'], DEUDA: ['debt', 'Debes'], PAGADA: ['paid', 'Pagada'], ANULADA: ['void', 'Anulada'] };
+  const [cls, label] = map[status] || ['void', status];
+  return `<span class="fin-badge ${cls}">${esc(label)}</span>`;
+}
+
+function renderFinance() {
+  const el = document.getElementById('financeArea');
+  const f = state.finance;
+  if (!f) { el.innerHTML = '<div class="empty-state">No se pudo cargar el balance.</div>'; return; }
+  const services = f.services || [];
+  const commissions = f.recent_commissions || [];
+
+  el.innerHTML = `
+    <div class="fin-grid">
+      <div class="virt-card"><div class="label">Por recibir</div><div class="amount">${fmtUsd(f.pending_receive)}</div><div class="note">Pagos reportados por clientes, esperando verificación</div></div>
+      <div class="virt-card green"><div class="label">Recibido</div><div class="amount">${fmtUsd(f.received)}</div><div class="note">Pagos aprobados por el administrador</div></div>
+      <div class="virt-card red"><div class="label">Debes a la página</div><div class="amount">${fmtUsd(f.commission_owed)}</div><div class="note">Comisión verificada pendiente de pago</div></div>
+      <div class="virt-card amber"><div class="label">Pagado a la página</div><div class="amount">${fmtUsd(f.commission_paid)}</div><div class="note">Comisiones ya liquidadas</div></div>
+    </div>
+
+    <div style="margin-top:1.5rem;">
+      <h2 style="font-size:1.05rem;margin-bottom:.6rem;">📋 Mi tabulador de servicios</h2>
+      <p style="font-size:.8rem;color:var(--text-muted);margin:0 0 .7rem;">Estos son los servicios que el administrador creó para ti. Al generar un cobro eliges uno; si falta alguno, pídele al administrador que lo agregue.</p>
+      <div style="overflow-x:auto;"><table class="fin-table">
+        <thead><tr><th>Servicio</th><th>Precio al cliente</th><th>Tú recibes</th><th>Página</th></tr></thead>
+        <tbody>${services.length ? services.map(s => `<tr>
+          <td><strong>${esc(s.name)}</strong>${s.description ? `<div style="font-size:.68rem;color:var(--text-muted);">${esc(s.description)}</div>` : ''}</td>
+          <td class="mono">${fmtUsd(s.price_usd)}</td>
+          <td class="mono" style="color:var(--neon);font-weight:700;">${fmtUsd(s.lawyer_amount_usd)}</td>
+          <td class="mono">${fmtUsd(s.platform_fee_usd)}</td>
+        </tr>`).join('') : '<tr><td colspan="4">Todavía no tienes servicios. Contacta al administrador para que agregue tu tabulador.</td></tr>'}</tbody>
+      </table></div>
+    </div>
+
+    <div style="margin-top:1.5rem;">
+      <h2 style="font-size:1.05rem;margin-bottom:.6rem;">💳 Comisiones y pagos de clientes</h2>
+      <div style="overflow-x:auto;"><table class="fin-table">
+        <thead><tr><th>Caso</th><th>Cliente</th><th>Servicio</th><th>Total</th><th>Tú</th><th>Página</th><th>Estado</th></tr></thead>
+        <tbody>${commissions.length ? commissions.map(c => `<tr>
+          <td class="mono">${esc(c.case_code || '—')}</td>
+          <td>${esc(c.client_name || '—')}</td>
+          <td>${esc(c.service_name || c.order_concept || '—')}</td>
+          <td class="mono">${fmtUsd(c.gross_amount)}</td>
+          <td class="mono">${fmtUsd(c.lawyer_amount)}</td>
+          <td class="mono" style="font-weight:700;">${fmtUsd(c.platform_amount)}</td>
+          <td>${commissionBadge(c.status)}</td>
+        </tr>`).join('') : '<tr><td colspan="7">Aún no hay comisiones. Se crean cuando un cliente reporta el pago de un servicio.</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+}
+
+async function loadFinance() {
+  try {
+    state.finance = await apiFetch('/finance/summary');
+    renderFinance();
+  } catch (e) {
+    document.getElementById('financeArea').innerHTML = `<div class="empty-state">⚠ ${esc(e.message)}</div>`;
+  }
+}
 
 function renderCases() {
   const c = document.getElementById('caseList');
@@ -251,6 +339,7 @@ document.addEventListener('click', () => {
     avatarEl.textContent = (user.full_name || user.email || '?').charAt(0).toUpperCase();
   }
 
+  loadFinance();
   loadCases();
 })();
 </script>

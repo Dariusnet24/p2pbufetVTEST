@@ -4,6 +4,8 @@ const router = require('express').Router();
 router.use('/auth', require('./auth.routes'));
 router.use('/users', require('./user.routes'));
 router.use('/media', require('./media.routes'));
+router.use('/finance', require('./finance.routes'));
+router.use('/lawyer', require('./lawyer.routes'));
 router.use('/cases', require('./case.routes'));
 router.use('/appointments', require('./appointment.routes'));
 router.use('/documents', require('./document.routes'));

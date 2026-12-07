@@ -229,6 +229,7 @@ async function deleteCase(caseId, adminId) {
     documents = docs;
 
     // Orden explícito por claves foráneas.
+    await conn.execute(`DELETE FROM lawyer_commissions WHERE case_id = ?`, [id]);
     await conn.execute(`DELETE FROM payment_orders WHERE case_id = ?`, [id]);
     await conn.execute(
       `UPDATE payment_orders
@@ -358,7 +359,9 @@ async function getCaseFullDetail(caseId, requester) {
   const [payments] = await pool.execute(
     `SELECT po.id, po.concept, po.method, po.amount_usd, po.amount_bs,
             po.status, po.is_opening_fee, po.created_at, po.reference,
-            po.proof_document_id, po.reported_at, po.reviewed_at, po.review_note
+            po.proof_document_id, po.reported_at, po.reviewed_at, po.review_note,
+            po.service_id, po.lawyer_id, po.service_name,
+            po.lawyer_amount_usd, po.platform_fee_usd
        FROM payment_orders po
       WHERE po.case_id = ?
       ORDER BY po.created_at DESC`,

@@ -300,8 +300,17 @@
   <div class="card" style="max-width: 500px; width: 100%; margin:0;">
     <h2 style="margin-top:0;">💳 Generar Cobro</h2>
     <form id="invoiceForm" class="form-inline">
-      <input type="text" id="invConcept" placeholder="Concepto del cobro (ej: Asesoría)" required>
-      <input type="number" step="0.01" id="invAmount" placeholder="Monto en USD" required>
+      <div id="invServiceWrap" style="display:none;width:100%;">
+        <label style="font-size:0.8rem;font-weight:600;">Servicio de tu tabulador</label>
+        <select id="invService"></select>
+        <div id="invServiceInfo" style="margin-top:0.5rem;padding:0.65rem;background:var(--surface-2);border-radius:8px;font-size:0.78rem;color:var(--text-muted);"></div>
+        <p style="font-size:0.75rem;color:var(--text-muted);margin:0.5rem 0 0;">¿Falta un servicio? Contacta al administrador para agregarlo a tu tabulador.</p>
+      </div>
+
+      <div id="invCustomWrap" style="width:100%;display:contents;">
+        <input type="text" id="invConcept" placeholder="Concepto del cobro (ej: Asesoría)" required>
+        <input type="number" step="0.01" id="invAmount" placeholder="Monto en USD" required>
+      </div>
       
       <label style="font-size:0.8rem;font-weight:600;margin-top:0.5rem;">Método de Pago</label>
       <select id="invMethod" required>
@@ -310,11 +319,13 @@
         <option value="BINANCE_PAY">🪙 Binance Pay</option>
       </select>
 
-      <label style="font-size:0.8rem;font-weight:600;margin-top:0.5rem;">¿Qué datos de pago usar?</label>
-      <select id="invPaymentSource" required>
-        <option value="admin">👨‍💼 Datos del Administrador (Global)</option>
-        <option value="lawyer">👨‍⚖️ Mis datos (Abogado)</option>
-      </select>
+      <div id="invSourceWrap" style="width:100%;">
+        <label style="font-size:0.8rem;font-weight:600;margin-top:0.5rem;">¿Qué datos de pago usar?</label>
+        <select id="invPaymentSource" required>
+          <option value="admin">👨‍💼 Datos del Administrador (Global)</option>
+          <option value="lawyer">👨‍⚖️ Mis datos (Abogado)</option>
+        </select>
+      </div>
 
       <textarea id="invNotes" placeholder="Condiciones (opcional)..."></textarea>
       <div class="modal-actions" style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem; border-top:1px solid var(--border); padding-top:1rem;">
@@ -623,11 +634,13 @@ function renderPayments() {
         <div class="payment-item">
           <div>
             <div style="font-weight:600;">${esc(p.concept)}</div>
+            ${p.service_name ? `<div class="mono" style="font-size:0.68rem;color:var(--neon);">Servicio: ${esc(p.service_name)}</div>` : ''}
             <div class="mono" style="font-size:0.7rem;color:var(--text-muted);">
               ${esc(p.method)} · ${esc(formatDate(p.created_at))}
               ${p.is_opening_fee ? ' · <span style="color:var(--amber);">APERTURA</span>' : ''}
               ${p.reference ? `<br>Ref: ${esc(p.reference)}` : ''}
             </div>
+            ${canManage && p.service_id ? `<div class="mono" style="font-size:0.68rem;color:var(--text-muted);">Abogado: $${Number(p.lawyer_amount_usd || 0).toFixed(2)} · Página: $${Number(p.platform_fee_usd || 0).toFixed(2)}</div>` : ''}
           </div>
           <div style="text-align:right;">
             <div class="payment-amount">$${esc(p.amount_usd)}</div>
@@ -1042,41 +1055,104 @@ window.deleteZoomAppointment = async (appointmentId) => {
 };
 
 // --- Lógica de Cobros ---
-window.openInvoiceModal = () => {
+window.updateServiceBreakdown = () => {
+  const sel = document.getElementById('invService');
+  const info = document.getElementById('invServiceInfo');
+  if (!sel || !info) return;
+  const s = (state.lawyerServices || []).find(x => Number(x.id) === Number(sel.value));
+  if (!s) { info.textContent = 'Selecciona un servicio.'; return; }
+  info.innerHTML = `Cliente paga <b>$${Number(s.price_usd).toFixed(2)}</b> · Tú recibes <b style="color:var(--neon);">$${Number(s.lawyer_amount_usd).toFixed(2)}</b> · Página <b>$${Number(s.platform_fee_usd).toFixed(2)}</b>`;
+};
+
+window.openInvoiceModal = async () => {
   document.getElementById('invoiceForm').reset();
-
-  // El administrador siempre cobra con los datos globales del bufete.
-  // El abogado puede elegir entre sus datos y los globales.
+  const isLawyer = state.user.role === 'lawyer';
+  const serviceWrap = document.getElementById('invServiceWrap');
+  const customWrap = document.getElementById('invCustomWrap');
+  const sourceWrap = document.getElementById('invSourceWrap');
+  const concept = document.getElementById('invConcept');
+  const amount = document.getElementById('invAmount');
   const source = document.getElementById('invPaymentSource');
-  if (state.user.role === 'admin') {
-    source.innerHTML = '<option value="admin">👨‍💼 Datos del Administrador (Global)</option>';
-  } else {
-    source.innerHTML = '<option value="lawyer">👨‍⚖️ Mis datos (Abogado)</option>' +
-      '<option value="admin">👨‍💼 Datos del Administrador (Global)</option>';
-  }
+  const submit = document.getElementById('invSubmit');
 
-  document.getElementById('invoiceModal').style.display = 'flex';
+  if (isLawyer) {
+    serviceWrap.style.display = 'block';
+    customWrap.style.display = 'none';
+    sourceWrap.style.display = 'none';
+    concept.required = false; amount.required = false;
+    concept.disabled = true; amount.disabled = true;
+
+    const sel = document.getElementById('invService');
+    const info = document.getElementById('invServiceInfo');
+    sel.innerHTML = '<option value="">Cargando servicios...</option>';
+    info.textContent = '';
+    document.getElementById('invoiceModal').style.display = 'flex';
+
+    try {
+      const data = await apiFetch('/lawyer/services');
+      state.lawyerServices = data.services || [];
+      if (!state.lawyerServices.length) {
+        sel.innerHTML = '<option value="">Sin servicios disponibles</option>';
+        info.innerHTML = 'Tu tabulador está vacío. Contacta al administrador para agregar el servicio que necesitas.';
+        submit.disabled = true;
+        return;
+      }
+      sel.innerHTML = state.lawyerServices.map(s =>
+        `<option value="${Number(s.id)}">${esc(s.name)} — $${Number(s.price_usd).toFixed(2)}</option>`
+      ).join('');
+      submit.disabled = false;
+      sel.onchange = window.updateServiceBreakdown;
+      updateServiceBreakdown();
+    } catch (err) {
+      sel.innerHTML = '<option value="">Error cargando servicios</option>';
+      info.textContent = err.message;
+      submit.disabled = true;
+    }
+  } else {
+    serviceWrap.style.display = 'none';
+    customWrap.style.display = 'contents';
+    sourceWrap.style.display = 'block';
+    concept.required = true; amount.required = true;
+    concept.disabled = false; amount.disabled = false;
+    submit.disabled = false;
+    source.innerHTML = '<option value="admin">👨‍💼 Datos del Administrador (Global)</option>';
+    document.getElementById('invoiceModal').style.display = 'flex';
+  }
 };
 window.closeInvoiceModal = () => document.getElementById('invoiceModal').style.display = 'none';
 
 document.getElementById('invoiceForm').onsubmit = async (e) => {
   e.preventDefault();
   const btn = document.getElementById('invSubmit');
+  const isLawyer = state.user.role === 'lawyer';
+  const method = document.getElementById('invMethod').value;
+  const notes = document.getElementById('invNotes').value;
+
+  let payload;
+  if (isLawyer) {
+    const serviceId = Number(document.getElementById('invService').value);
+    if (!serviceId) { alert('Selecciona un servicio de tu tabulador.'); return; }
+    payload = { service_id: serviceId, method, notes };
+  } else {
+    payload = {
+      client_id: state.caseData.client_id,
+      amount_usd: Number(document.getElementById('invAmount').value),
+      concept: document.getElementById('invConcept').value,
+      method,
+      payment_source: document.getElementById('invPaymentSource').value,
+      notes
+    };
+  }
+
   btn.disabled = true; btn.textContent = '⏳...';
   try {
     await apiFetch(`/cases/${state.caseId}/invoices`, {
       method: 'POST',
-      body: JSON.stringify({
-        client_id: state.caseData.client_id,
-        amount_usd: Number(document.getElementById('invAmount').value),
-        concept: document.getElementById('invConcept').value,
-        method: document.getElementById('invMethod').value,
-        payment_source: document.getElementById('invPaymentSource').value,
-        notes: document.getElementById('invNotes').value
-      })
+      body: JSON.stringify(payload)
     });
     closeInvoiceModal();
     await loadCase();
+    showOk('Cobro generado');
   } catch (err) {
     alert('Error: ' + err.message);
   } finally {

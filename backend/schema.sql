@@ -224,7 +224,29 @@ CREATE TABLE IF NOT EXISTS `documents` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------
--- 7. PAYMENT_ORDERS
+-- 7. LAWYER_SERVICES (tabulador propio de cada abogado)
+-- ----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `lawyer_services` (
+  `id`                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `lawyer_id`         BIGINT UNSIGNED NOT NULL,
+  `name`              VARCHAR(150) NOT NULL,
+  `description`       VARCHAR(500) DEFAULT NULL,
+  `price_usd`         DECIMAL(12,2) NOT NULL,
+  `lawyer_amount_usd` DECIMAL(12,2) NOT NULL,
+  `platform_fee_usd`  DECIMAL(12,2) NOT NULL,
+  `is_active`         TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at`        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                      ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_lawyer_services_lawyer` (`lawyer_id`, `is_active`),
+  CONSTRAINT `fk_lawyer_services_user`
+    FOREIGN KEY (`lawyer_id`) REFERENCES `users`(`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------
+-- 8. PAYMENT_ORDERS
 -- ----------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `payment_orders` (
   `id`                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -238,6 +260,11 @@ CREATE TABLE IF NOT EXISTS `payment_orders` (
   `is_opening_fee`    TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = cobro de apertura',
   `status`            ENUM('PENDIENTE','REPORTADO','APROBADO','RECHAZADO','CANCELADO','EXPIRADO')
                       NOT NULL DEFAULT 'PENDIENTE',
+  `service_id`        BIGINT UNSIGNED DEFAULT NULL,
+  `lawyer_id`         BIGINT UNSIGNED DEFAULT NULL,
+  `service_name`      VARCHAR(150) DEFAULT NULL,
+  `lawyer_amount_usd` DECIMAL(12,2) DEFAULT NULL,
+  `platform_fee_usd`  DECIMAL(12,2) DEFAULT NULL,
   `payment_instructions` JSON NULL,
   `reference`         VARCHAR(120) DEFAULT NULL,
   `binance_pay_id`    VARCHAR(60)  DEFAULT NULL,
@@ -257,6 +284,8 @@ CREATE TABLE IF NOT EXISTS `payment_orders` (
   KEY `idx_po_status` (`status`),
   KEY `idx_po_reference` (`reference`),
   KEY `idx_po_proof`  (`proof_document_id`),
+  KEY `idx_po_service` (`service_id`),
+  KEY `idx_po_lawyer` (`lawyer_id`),
   CONSTRAINT `fk_po_user`
     FOREIGN KEY (`user_id`) REFERENCES `users`(`id`)
     ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -265,6 +294,53 @@ CREATE TABLE IF NOT EXISTS `payment_orders` (
     ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_po_reviewer`
     FOREIGN KEY (`reviewed_by`) REFERENCES `users`(`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_po_service`
+    FOREIGN KEY (`service_id`) REFERENCES `lawyer_services`(`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_po_lawyer`
+    FOREIGN KEY (`lawyer_id`) REFERENCES `users`(`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------
+-- 9. LAWYER_COMMISSIONS (deuda del abogado con la plataforma)
+-- ----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `lawyer_commissions` (
+  `id`                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_id`          BIGINT UNSIGNED NOT NULL,
+  `lawyer_id`         BIGINT UNSIGNED NOT NULL,
+  `case_id`           BIGINT UNSIGNED DEFAULT NULL,
+  `service_id`        BIGINT UNSIGNED DEFAULT NULL,
+  `service_name`      VARCHAR(150) DEFAULT NULL,
+  `gross_amount`      DECIMAL(12,2) NOT NULL,
+  `lawyer_amount`     DECIMAL(12,2) NOT NULL,
+  `platform_amount`   DECIMAL(12,2) NOT NULL,
+  `status`            ENUM('PENDIENTE','DEUDA','PAGADA','ANULADA')
+                      NOT NULL DEFAULT 'PENDIENTE',
+  `reported_at`       DATETIME DEFAULT NULL,
+  `confirmed_at`      DATETIME DEFAULT NULL,
+  `paid_at`           DATETIME DEFAULT NULL,
+  `payment_reference` VARCHAR(120) DEFAULT NULL,
+  `notes`             VARCHAR(500) DEFAULT NULL,
+  `created_at`        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                      ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_commission_order` (`order_id`),
+  KEY `idx_commissions_lawyer` (`lawyer_id`, `status`),
+  KEY `idx_commissions_case` (`case_id`),
+  CONSTRAINT `fk_commission_order`
+    FOREIGN KEY (`order_id`) REFERENCES `payment_orders`(`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_commission_lawyer`
+    FOREIGN KEY (`lawyer_id`) REFERENCES `users`(`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_commission_case`
+    FOREIGN KEY (`case_id`) REFERENCES `cases`(`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_commission_service`
+    FOREIGN KEY (`service_id`) REFERENCES `lawyer_services`(`id`)
     ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

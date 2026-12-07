@@ -168,10 +168,14 @@ async function updateStatus(req, res, next) {
 // Cobros generados por abogado/admin
 // ============================================================
 const invoiceValidators = [
-  body('amount_usd').isFloat({ min: 1, max: 100000 })
+  body('amount_usd').optional({ values: 'falsy' })
+    .isFloat({ min: 1, max: 100000 })
     .withMessage('Monto entre 1 y 100000 USD'),
-  body('concept').isString().trim().isLength({ min: 4, max: 200 })
+  body('concept').optional({ values: 'falsy' })
+    .isString().trim().isLength({ min: 4, max: 200 })
     .withMessage('Concepto entre 4 y 200 caracteres'),
+  body('service_id').optional({ values: 'falsy' }).isInt({ min: 1 }),
+  body('lawyer_id').optional({ values: 'falsy' }).isInt({ min: 1 }),
   body('method').isIn(paySvc.VALID_METHODS).withMessage('Método inválido'),
   body('payment_source').optional().isIn(['admin', 'lawyer'])
 ];
@@ -183,21 +187,51 @@ async function createInvoice(req, res, next) {
       return res.status(400).json({ error: 'Datos inválidos' });
     }
 
-    // El admin SIEMPRE usa los datos globales del bufete (evita que un admin
-    // sin datos personales seleccione "Mis datos" y rompa la creación).
-    // El abogado puede elegir entre sus datos o los globales.
+    const serviceId = req.body.service_id || null;
+    let targetLawyerId = req.user.role === 'lawyer'
+      ? req.user.id
+      : (Number(req.body.lawyer_id) || null);
+
+    if (serviceId) {
+      // Para un servicio, el cobro lo recibe un abogado concreto. Si el admin
+      // genera la orden, se usa el abogado indicado o el principal del caso.
+      if (!targetLawyerId) {
+        const [assigned] = await pool.execute(
+          `SELECT lawyer_id FROM case_lawyer_access
+            WHERE case_id = ? AND is_active = 1 AND revoked_at IS NULL
+            ORDER BY is_lead DESC, granted_at ASC LIMIT 1`,
+          [req.case.id]
+        );
+        targetLawyerId = assigned[0] ? assigned[0].lawyer_id : null;
+      }
+      if (!targetLawyerId) {
+        return res.status(400).json({
+          error: 'Selecciona el abogado que recibirá el pago del servicio'
+        });
+      }
+    } else {
+      if (!req.body.amount_usd || !req.body.concept) {
+        return res.status(400).json({
+          error: 'Indica el monto y el concepto, o selecciona un servicio del tabulador'
+        });
+      }
+    }
+
     const requestedSource = req.body.payment_source;
-    const paymentSource = req.user.role === 'admin'
-      ? 'admin'
-      : (requestedSource === 'admin' ? 'admin' : 'lawyer');
+    const paymentSource = serviceId
+      ? 'lawyer'
+      : (req.user.role === 'admin'
+          ? 'admin'
+          : (requestedSource === 'admin' ? 'admin' : 'lawyer'));
 
     const result = await paySvc.createLawyerInvoice({
       caseId: req.case.id,
-      lawyerId: req.user.id,
-      amountUsd: Number(req.body.amount_usd),
+      lawyerId: targetLawyerId || req.user.id,
+      amountUsd: req.body.amount_usd,
       concept: req.body.concept,
       method: req.body.method,
       payment_source: paymentSource,
+      serviceId,
       notes: req.body.notes
     });
 

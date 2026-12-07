@@ -85,6 +85,15 @@
       color: var(--text-muted); grid-column: 1 / -1; }
     .loading { text-align: center; padding: 4rem; color: var(--text-muted);
       font-family: 'IBM Plex Mono', monospace; grid-column: 1 / -1; }
+    .client-fin-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; margin:1.5rem 0 1rem; }
+    .client-virt { border-radius:18px; padding:1.1rem 1.25rem; color:#e2e8f0; background:linear-gradient(135deg,#0f172a,#1e293b); border:1px solid rgba(148,163,184,.2); box-shadow:0 12px 30px rgba(2,6,23,.16); position:relative; overflow:hidden; }
+    .client-virt::after { content:''; position:absolute; width:130px; height:130px; border-radius:50%; background:rgba(0,168,120,.15); right:-45px; top:-60px; }
+    .client-virt .label { font-family:'IBM Plex Mono',monospace; font-size:.64rem; text-transform:uppercase; letter-spacing:.08em; color:#94a3b8; }
+    .client-virt .amount { font-size:1.7rem; font-weight:800; margin-top:.3rem; }
+    .client-virt .note { font-size:.68rem; color:#94a3b8; margin-top:.2rem; }
+    .client-virt.green { background:linear-gradient(135deg,#052e16,#14532d); }
+    .client-virt.amber { background:linear-gradient(135deg,#451a03,#78350f); }
+    .client-virt.red { background:linear-gradient(135deg,#450a0a,#7f1d1d); }
     .error-banner { background: #fef2f2; border: 1px solid #fecaca;
       color: var(--danger); padding: 1rem 1.25rem; border-radius: var(--radius);
       margin-bottom: 1.5rem; font-family: 'IBM Plex Mono', monospace;
@@ -208,6 +217,8 @@
     ➕ Abrir nuevo caso
   </button>
 
+  <section id="clientFinance"></section>
+
   <div id="errorBanner" class="error-banner"></div>
 
   <nav class="tabs">
@@ -286,6 +297,7 @@ const state = {
   cases: [],
   orders: [],
   appointments: [],
+  finance: null,
   activeTab: 'cases'
 };
 
@@ -312,6 +324,20 @@ const STATUS_MAP = {
   CONCLUIDO: ['Concluido', 'badge-ok'],
   ARCHIVADO: ['Archivado', 'badge-info']
 };
+
+function fmtUsd(n) { return '$' + Number(n || 0).toFixed(2); }
+
+function renderClientFinance() {
+  const el = document.getElementById('clientFinance');
+  const f = state.finance;
+  if (!f) return;
+  el.innerHTML = `<div class="client-fin-grid">
+    <div class="client-virt red"><div class="label">Saldo pendiente</div><div class="amount">${fmtUsd(f.pending_usd)}</div><div class="note">Incluye pagos reportados por verificar</div></div>
+    <div class="client-virt amber"><div class="label">En verificación</div><div class="amount">${fmtUsd(f.reported_usd)}</div><div class="note">Ya reportaste el comprobante</div></div>
+    <div class="client-virt green"><div class="label">Pagado</div><div class="amount">${fmtUsd(f.paid_usd)}</div><div class="note">Pagos aprobados</div></div>
+    <div class="client-virt"><div class="label">Expedientes</div><div class="amount">${Number(f.cases_count || 0)}</div><div class="note">Casos abiertos</div></div>
+  </div>`;
+}
 
 function renderCases() {
   const c = document.getElementById('tabContent');
@@ -448,14 +474,17 @@ document.querySelectorAll('.tab').forEach(t => {
 async function loadAll() {
   document.getElementById('tabContent').innerHTML = '<div class="loading">Cargando...</div>';
   try {
-    const [c, o, a] = await Promise.all([
+    const [c, o, a, f] = await Promise.all([
       apiFetch('/cases'),
       apiFetch('/payments/mine').catch(() => ({ orders: [] })),
-      apiFetch('/appointments').catch(() => ({ appointments: [] }))
+      apiFetch('/appointments').catch(() => ({ appointments: [] })),
+      apiFetch('/finance/summary').catch(() => null)
     ]);
     state.cases = c.cases || [];
     state.orders = o.orders || [];
     state.appointments = a.appointments || [];
+    state.finance = f;
+    renderClientFinance();
     renderActiveTab();
   } catch (e) {
     showError(e.message);

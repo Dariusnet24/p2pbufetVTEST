@@ -3,10 +3,19 @@ const router = require('express').Router();
 const { auth } = require('../middlewares/auth');
 const { requireRole, require2FAIfSensitive } = require('../middlewares/rbac');
 const ctrl = require('../controllers/admin.controller');
+const financeCtrl = require('../controllers/finance.controller');
 
 router.use(auth, requireRole('admin'));
 
 router.get('/metrics', ctrl.metrics);
+
+// Finanzas: comisiones, balances y tabuladores por abogado
+router.get('/finance', financeCtrl.summary);
+router.get('/lawyers/:id/services', financeCtrl.adminServices);
+router.post('/lawyers/:id/services', financeCtrl.createService);
+router.put('/services/:id', financeCtrl.updateService);
+router.delete('/services/:id', financeCtrl.deleteService);
+router.post('/commissions/:id/pay', financeCtrl.payCommission);
 
 // Expedientes: borrado definitivo, archivado y cuota de almacenamiento
 router.delete('/cases/:id', ctrl.deleteCase);

@@ -154,7 +154,8 @@ async function createLawyerInvoice({
   concept,
   method,
   payment_source = 'admin',
-  notes
+  notes,
+  serviceId = null
 }) {
   if (!VALID_METHODS.includes(method)) {
     throw httpError(400, 'Método de pago no soportado');
@@ -170,19 +171,67 @@ async function createLawyerInvoice({
   if (!caseRows.length) throw httpError(404, 'Expediente no encontrado');
   const clientId = caseRows[0].client_id;
 
-  const amount = normalizeAmount(amountUsd);
-  const cleanConcept = cleanText(concept, 200);
-  if (cleanConcept.length < 4) {
-    throw httpError(400, 'El concepto debe tener al menos 4 caracteres');
+  let amount;
+  let cleanConcept;
+  let lawyerAmount = null;
+  let platformFee = null;
+  let serviceName = null;
+  let serviceRef = null;
+  let effectiveLawyerId = null;
+  let effectiveSource = payment_source;
+
+  if (serviceId !== null && serviceId !== undefined && serviceId !== '') {
+    const sid = Number(serviceId);
+    if (!Number.isInteger(sid) || sid <= 0) {
+      throw httpError(400, 'service_id inválido');
+    }
+
+    const [services] = await pool.execute(
+      `SELECT s.*, u.full_name AS lawyer_name
+         FROM lawyer_services s
+         JOIN users u ON u.id = s.lawyer_id
+        WHERE s.id = ? AND s.lawyer_id = ? AND s.is_active = 1
+          AND u.is_active = 1 AND u.role = 'lawyer'
+        LIMIT 1`,
+      [sid, lawyerId]
+    );
+    if (!services.length) {
+      throw httpError(
+        400,
+        'El servicio seleccionado no existe o no está activo para este abogado. ' +
+        'Contacta al administrador para agregarlo a tu tabulador.'
+      );
+    }
+
+    const service = services[0];
+    amount = Number(service.price_usd);
+    lawyerAmount = Number(service.lawyer_amount_usd);
+    platformFee = Number(service.platform_fee_usd);
+    serviceName = service.name;
+    serviceRef = service.id;
+    cleanConcept = serviceName;
+    effectiveLawyerId = Number(service.lawyer_id);
+    effectiveSource = 'lawyer';
+  } else {
+    amount = normalizeAmount(amountUsd);
+    cleanConcept = cleanText(concept, 200);
+    if (cleanConcept.length < 4) {
+      throw httpError(400, 'El concepto debe tener al menos 4 caracteres');
+    }
+    if (payment_source === 'lawyer') {
+      effectiveLawyerId = Number(lawyerId);
+      lawyerAmount = amount;
+      platformFee = 0;
+    }
   }
 
   let instructions = {};
   let rate = 1;
 
-  if (payment_source === 'lawyer') {
+  if (effectiveSource === 'lawyer') {
     const [rows] = await pool.execute(
       `SELECT payment_settings FROM users WHERE id = ?`,
-      [lawyerId]
+      [effectiveLawyerId]
     );
     if (!rows.length) throw httpError(404, 'Abogado no encontrado');
 
@@ -197,8 +246,8 @@ async function createLawyerInvoice({
     if (!settings || typeof settings !== 'object' || !Object.keys(settings).length) {
       throw httpError(
         400,
-        'No tienes datos de cobro configurados. Ve a Mi Perfil → Mis Datos de Cobro, ' +
-        'o genera el cobro con los datos del administrador.'
+        'El abogado no tiene datos de cobro configurados. Ve a Mi Perfil → ' +
+        'Mis Datos de Cobro o pide al administrador que los configure.'
       );
     }
 
@@ -206,13 +255,10 @@ async function createLawyerInvoice({
     if (!methodCfg || typeof methodCfg !== 'object') {
       throw httpError(
         400,
-        `No has configurado el método ${method} en Mi Perfil → Mis Datos de Cobro.`
+        `El abogado no ha configurado el método ${method} en Mi Perfil → Mis Datos de Cobro.`
       );
     }
 
-    // Formatos soportados:
-    //   { bank, phone, ... }  (formulario de perfil)
-    //   { enabled, instructions: { bank, phone, ... } }  (configuración admin)
     const resolved = methodCfg.instructions && typeof methodCfg.instructions === 'object'
       ? methodCfg.instructions
       : methodCfg;
@@ -221,7 +267,7 @@ async function createLawyerInvoice({
       (val) => typeof val === 'string' && val.trim() !== ''
     );
     if (!hasData) {
-      throw httpError(400, `Los datos para ${method} están vacíos`);
+      throw httpError(400, `Los datos de pago para ${method} están vacíos`);
     }
 
     instructions = resolved;
@@ -259,8 +305,9 @@ async function createLawyerInvoice({
   const [r] = await pool.execute(
     `INSERT INTO payment_orders
       (user_id, case_id, concept, method, amount_usd, amount_bs, rate_used,
-       is_opening_fee, status, payment_instructions, expires_at)
-     VALUES (?,?,?,?,?,?,?,0, 'PENDIENTE', ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 48 HOUR))`,
+       is_opening_fee, status, service_id, lawyer_id, service_name,
+       lawyer_amount_usd, platform_fee_usd, payment_instructions, expires_at)
+     VALUES (?,?,?,?,?,?,?,0, 'PENDIENTE', ?, ?, ?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 48 HOUR))`,
     [
       clientId,
       id,
@@ -269,6 +316,11 @@ async function createLawyerInvoice({
       amount,
       amountBs,
       rate,
+      serviceRef,
+      effectiveLawyerId,
+      serviceName,
+      lawyerAmount,
+      platformFee,
       JSON.stringify(instructions)
     ]
   );
@@ -281,9 +333,9 @@ async function createLawyerInvoice({
       id,
       lawyerId,
       'NOTA',
-      `Cobro generado: $${amount} por ${cleanConcept} (${method} - ${payment_source})${
-        note ? ` · ${note}` : ''
-      }`
+      `Cobro generado: $${amount} por ${cleanConcept} (${method} - ${effectiveSource})` +
+      (serviceName ? ` · Abogado $${lawyerAmount} / Plataforma $${platformFee}` : '') +
+      (note ? ` · ${note}` : '')
     ]
   );
 
@@ -293,6 +345,11 @@ async function createLawyerInvoice({
     amount_usd: amount,
     amount_bs: amountBs,
     rate_used: rate,
+    service_id: serviceRef,
+    lawyer_id: effectiveLawyerId,
+    service_name: serviceName,
+    lawyer_amount_usd: lawyerAmount,
+    platform_fee_usd: platformFee,
     instructions,
     expires_at: new Date(Date.now() + 48 * 3600 * 1000).toISOString()
   };
@@ -494,6 +551,40 @@ async function reportPayment({
       [cleanReference, paidAtMysql, proofDocumentId, cleanBinanceId, id]
     );
 
+    // El cliente confirma el envío con referencia/comprobante. La comisión
+    // queda PENDIENTE de verificación del admin; al aprobar pasa a DEUDA.
+    if (
+      order.service_id &&
+      order.lawyer_id &&
+      Number(order.platform_fee_usd) > 0
+    ) {
+      await conn.execute(
+        `INSERT INTO lawyer_commissions
+          (order_id, lawyer_id, case_id, service_id, service_name,
+           gross_amount, lawyer_amount, platform_amount, status, reported_at)
+         VALUES (?,?,?,?,?,?,?,?, 'PENDIENTE', UTC_TIMESTAMP())
+         ON DUPLICATE KEY UPDATE
+           status = 'PENDIENTE',
+           reported_at = UTC_TIMESTAMP(),
+           service_name = VALUES(service_name),
+           gross_amount = VALUES(gross_amount),
+           lawyer_amount = VALUES(lawyer_amount),
+           platform_amount = VALUES(platform_amount),
+           confirmed_at = NULL,
+           paid_at = NULL`,
+        [
+          id,
+          order.lawyer_id,
+          order.case_id || null,
+          order.service_id,
+          order.service_name || null,
+          order.amount_usd,
+          order.lawyer_amount_usd,
+          order.platform_fee_usd
+        ]
+      );
+    }
+
     if (order.case_id) {
       await conn.execute(
         `INSERT INTO case_updates (case_id, author_id, update_type, content, is_internal)
@@ -583,6 +674,20 @@ async function reviewPayment(orderId, adminId, { approve, note }) {
             SET activation_token = NULL, activation_expires_at = NULL
           WHERE id = ? AND password_set_at IS NOT NULL`,
         [order.user_id]
+      );
+    }
+
+    // Comisión del abogado: solo se reconoce como deuda cuando el admin
+    // verifica el pago reportado por el cliente.
+    if (order.service_id && order.lawyer_id) {
+      await conn.execute(
+        `UPDATE lawyer_commissions
+            SET status = ?,
+                confirmed_at = ${approve ? 'UTC_TIMESTAMP()' : 'NULL'},
+                paid_at = NULL,
+                payment_reference = COALESCE(payment_reference, ?)
+          WHERE order_id = ?`,
+        [approve ? 'DEUDA' : 'ANULADA', order.reference || null, id]
       );
     }
 

@@ -198,6 +198,26 @@
     .user-dropdown__item:hover { background: var(--surface-2); }
     .user-dropdown__item.danger { color: var(--danger); }
     .user-dropdown__divider { height: 1px; background: var(--border); margin: 0.25rem 0; }
+
+    .fin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .fin-card { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #e2e8f0; border-radius: 16px; padding: 1.1rem 1.25rem; border: 1px solid rgba(148,163,184,.18); box-shadow: 0 10px 28px rgba(2,6,23,.18); position: relative; overflow: hidden; }
+    .fin-card::after { content:''; position:absolute; width:130px; height:130px; border-radius:50%; background:rgba(56,189,248,.12); right:-45px; top:-55px; }
+    .fin-card .fin-label { font-family:'IBM Plex Mono',monospace; font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; color:#94a3b8; }
+    .fin-card .fin-amount { font-size:1.75rem; font-weight:800; margin-top:.35rem; letter-spacing:-.03em; }
+    .fin-card .fin-note { font-size:.7rem; color:#94a3b8; margin-top:.25rem; }
+    .fin-card.green { background: linear-gradient(135deg, #052e16 0%, #14532d 100%); }
+    .fin-card.amber { background: linear-gradient(135deg, #451a03 0%, #78350f 100%); }
+    .fin-card.red { background: linear-gradient(135deg, #450a0a 0%, #7f1d1d 100%); }
+    .fin-table { width:100%; border-collapse:collapse; background:#fff; border-radius:14px; overflow:hidden; font-size:.8rem; }
+    .fin-table th { background:var(--surface-2); padding:.65rem .7rem; text-align:left; font-family:'IBM Plex Mono',monospace; font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; color:var(--text-muted); }
+    .fin-table td { padding:.65rem .7rem; border-bottom:1px solid var(--border); vertical-align:middle; }
+    .fin-section { margin-top:1.5rem; }
+    .fin-section h2 { font-size:1rem; margin-bottom:.65rem; }
+    .fin-badge { display:inline-block; padding:.15rem .45rem; border-radius:999px; font-family:'IBM Plex Mono',monospace; font-size:.6rem; font-weight:700; }
+    .fin-badge.pending { background:#fef3c7; color:#92400e; }
+    .fin-badge.debt { background:#fee2e2; color:#991b1b; }
+    .fin-badge.paid { background:#dcfce7; color:#166534; }
+    .fin-badge.void { background:#e2e8f0; color:#475569; }
   </style>
 </head>
 <body>
@@ -245,6 +265,8 @@
     <button class="tab" data-tab="cases">📁 Casos</button>
     <button class="tab" data-tab="users">👥 Usuarios</button>
     <button class="tab" data-tab="orders">💳 Órdenes</button>
+    <button class="tab" data-tab="finance">💰 Finanzas</button>
+    <button class="tab" data-tab="tariffs">📋 Tabuladores</button>
     <button class="tab" data-tab="settings">⚙️ Config Pagos</button>
   </nav>
 
@@ -301,7 +323,7 @@
 <script src="/js/bufete-api.js"></script>
 <script>
 const API_BASE = window.BufeteAPI.API_BASE;
-const state = { user: null, metrics: null, cases: [], users: [], lawyers: [], orders: [], settings: null, activeTab: 'metrics' };
+const state = { user: null, metrics: null, cases: [], users: [], lawyers: [], orders: [], settings: null, finance: null, activeTab: 'metrics', selectedLawyerId: null, lawyerServices: [], servicesLoadedFor: null };
 const modalState = { assignCaseId: null, selectedLawyerIds: new Set(), statusCaseId: null, selectedStatus: null };
 
 function getToken() { return window.BufeteAPI.getToken(); }
@@ -588,23 +610,255 @@ function renderSettings() {
     </div>`;
 }
 
+function fmtUsd(n) { return '$' + Number(n || 0).toFixed(2); }
+
+function commissionBadge(status) {
+  const map = { PENDIENTE: ['pending', 'Pendiente'], DEUDA: ['debt', 'Debe'], PAGADA: ['paid', 'Pagada'], ANULADA: ['void', 'Anulada'] };
+  const [cls, label] = map[status] || ['void', status];
+  return `<span class="fin-badge ${cls}">${esc(label)}</span>`;
+}
+
+function renderFinance() {
+  const c = document.getElementById('tabContent');
+  const f = state.finance;
+  if (!f) { c.innerHTML = '<div class="loading">Cargando finanzas...</div>'; return; }
+  const t = f.totals || {};
+  const lawyers = f.lawyers || [];
+  const clients = f.clients || [];
+  const commissions = f.recent_commissions || [];
+
+  c.innerHTML = `
+    <div class="fin-grid">
+      <div class="fin-card"><div class="fin-label">Clientes por cobrar</div><div class="fin-amount">${fmtUsd(t.clients_pending)}</div><div class="fin-note">Pendiente + reportado</div></div>
+      <div class="fin-card amber"><div class="fin-label">Comisiones por confirmar</div><div class="fin-amount">${fmtUsd(t.platform_pending)}</div><div class="fin-note">Pago reportado por el cliente</div></div>
+      <div class="fin-card red"><div class="fin-label">Abogados deben a la página</div><div class="fin-amount">${fmtUsd(t.platform_owed)}</div><div class="fin-note">Verificado, pendiente de cobro</div></div>
+      <div class="fin-card green"><div class="fin-label">Cobrado a abogados</div><div class="fin-amount">${fmtUsd(t.platform_paid)}</div><div class="fin-note">Comisiones pagadas</div></div>
+    </div>
+
+    <div class="fin-section">
+      <h2>👨‍⚖️ Balances por abogado</h2>
+      <div style="overflow-x:auto;"><table class="fin-table">
+        <thead><tr><th>Abogado</th><th>Servicios</th><th>Por recibir</th><th>Recibido</th><th>Debe a la página</th><th>Pagado</th><th>Acciones</th></tr></thead>
+        <tbody>${lawyers.length ? lawyers.map(l => `<tr>
+          <td><strong>${esc(l.full_name)}</strong><div style="font-size:.68rem;color:var(--text-muted);">${esc(l.email)}</div></td>
+          <td>${Number(l.services_count || 0)}</td>
+          <td class="mono">${fmtUsd(l.pending_receive)}</td>
+          <td class="mono">${fmtUsd(l.received)}</td>
+          <td class="mono" style="color:${Number(l.owed) > 0 ? 'var(--danger)' : 'inherit'};font-weight:700;">${fmtUsd(l.owed)}</td>
+          <td class="mono">${fmtUsd(l.paid)}</td>
+          <td><button class="btn btn-ghost" style="font-size:.68rem;" onclick="openTariffsForLawyer(${Number(l.id)})">📋 Tabulador</button></td>
+        </tr>`).join('') : '<tr><td colspan="7">No hay abogados.</td></tr>'}</tbody>
+      </table></div>
+    </div>
+
+    <div class="fin-section">
+      <h2>🧾 Comisiones recientes</h2>
+      <div style="overflow-x:auto;"><table class="fin-table">
+        <thead><tr><th>Caso</th><th>Cliente</th><th>Abogado</th><th>Servicio</th><th>Total</th><th>Abogado</th><th>Página</th><th>Estado</th><th></th></tr></thead>
+        <tbody>${commissions.length ? commissions.map(x => `<tr>
+          <td class="mono">${esc(x.case_code || '—')}</td>
+          <td>${esc(x.client_name || '—')}</td>
+          <td>${esc(x.lawyer_name || '—')}</td>
+          <td>${esc(x.service_name || x.order_concept || '—')}</td>
+          <td class="mono">${fmtUsd(x.gross_amount)}</td>
+          <td class="mono">${fmtUsd(x.lawyer_amount)}</td>
+          <td class="mono" style="font-weight:700;">${fmtUsd(x.platform_amount)}</td>
+          <td>${commissionBadge(x.status)}</td>
+          <td>${x.status === 'DEUDA' ? `<button class="btn btn-primary" style="font-size:.66rem;" onclick="payCommission(${Number(x.id)}, ${Number(x.platform_amount)})">💵 Marcar pagada</button>` : ''}</td>
+        </tr>`).join('') : '<tr><td colspan="9">Aún no hay comisiones. Se crean cuando el cliente reporta el pago de un servicio.</td></tr>'}</tbody>
+      </table></div>
+    </div>
+
+    <div class="fin-section">
+      <h2>👤 Saldos de clientes</h2>
+      <div style="overflow-x:auto;"><table class="fin-table">
+        <thead><tr><th>Cliente</th><th>Por pagar</th><th>Pagado</th><th>Órdenes</th></tr></thead>
+        <tbody>${clients.length ? clients.map(cl => `<tr>
+          <td><strong>${esc(cl.full_name)}</strong><div style="font-size:.68rem;color:var(--text-muted);">${esc(cl.email)}</div></td>
+          <td class="mono" style="color:${Number(cl.pending) > 0 ? 'var(--danger)' : 'inherit'};font-weight:700;">${fmtUsd(cl.pending)}</td>
+          <td class="mono">${fmtUsd(cl.paid)}</td>
+          <td>${Number(cl.orders_count || 0)}</td>
+        </tr>`).join('') : '<tr><td colspan="4">No hay clientes.</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+}
+
+function renderTariffs() {
+  const c = document.getElementById('tabContent');
+  const lawyers = state.lawyers || [];
+  if (!lawyers.length) { c.innerHTML = '<div class="empty-state">Primero crea un abogado.</div>'; return; }
+
+  if (!state.selectedLawyerId) state.selectedLawyerId = lawyers[0].id;
+  const selected = lawyers.find(l => Number(l.id) === Number(state.selectedLawyerId)) || lawyers[0];
+  const services = state.lawyerServices || [];
+
+  c.innerHTML = `
+    <div class="card" style="margin-bottom:1rem;">
+      <h2>📋 Tabulador del abogado</h2>
+      <p style="color:var(--text-muted);font-size:.82rem;margin-bottom:.75rem;">Cada abogado tiene su propio precio. El cliente paga el total; la diferencia entre el total y la parte del abogado es lo que el abogado debe a la página.</p>
+      <select id="tariffLawyer" onchange="selectTariffLawyer(this.value)" style="width:100%;max-width:420px;padding:.7rem;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-family:inherit;">
+        ${lawyers.map(l => `<option value="${Number(l.id)}" ${Number(l.id) === Number(selected.id) ? 'selected' : ''}>${esc(l.full_name)} — ${esc(l.email)}</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="card" style="margin-bottom:1rem;">
+      <h2>➕ Agregar servicio</h2>
+      <form id="serviceForm" onsubmit="submitService(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.65rem;align-items:end;">
+        <label style="font-size:.72rem;color:var(--text-muted);">Servicio<input id="svcName" required minlength="3" maxlength="150" placeholder="Ej: Consulta legal" style="width:100%;padding:.65rem;margin-top:.3rem;border:1px solid var(--border);border-radius:9px;" /></label>
+        <label style="font-size:.72rem;color:var(--text-muted);">Precio total USD<input id="svcPrice" type="number" min="0.01" step="0.01" required placeholder="100.00" style="width:100%;padding:.65rem;margin-top:.3rem;border:1px solid var(--border);border-radius:9px;" /></label>
+        <label style="font-size:.72rem;color:var(--text-muted);">Parte del abogado USD<input id="svcLawyer" type="number" min="0" step="0.01" required placeholder="60.00" style="width:100%;padding:.65rem;margin-top:.3rem;border:1px solid var(--border);border-radius:9px;" /></label>
+        <label style="font-size:.72rem;color:var(--text-muted);">Descripción<input id="svcDesc" maxlength="500" placeholder="Opcional" style="width:100%;padding:.65rem;margin-top:.3rem;border:1px solid var(--border);border-radius:9px;" /></label>
+        <button type="submit" class="btn btn-primary">💾 Agregar</button>
+      </form>
+      <div id="svcFormError" style="display:none;color:var(--danger);font-size:.78rem;margin-top:.5rem;"></div>
+    </div>
+
+    <div class="card">
+      <h2>Servicios de ${esc(selected.full_name)}</h2>
+      ${state.servicesLoadedFor !== Number(selected.id) ? '<div class="loading">Cargando servicios...</div>' : `
+      <div style="overflow-x:auto;"><table class="fin-table">
+        <thead><tr><th>Servicio</th><th>Precio</th><th>Abogado</th><th>Página</th><th>Estado</th><th></th></tr></thead>
+        <tbody>${services.length ? services.map(s => `<tr>
+          <td><strong>${esc(s.name)}</strong>${s.description ? `<div style="font-size:.68rem;color:var(--text-muted);">${esc(s.description)}</div>` : ''}</td>
+          <td class="mono">${fmtUsd(s.price_usd)}</td>
+          <td class="mono">${fmtUsd(s.lawyer_amount_usd)}</td>
+          <td class="mono" style="font-weight:700;">${fmtUsd(s.platform_fee_usd)}</td>
+          <td>${s.is_active ? '<span class="fin-badge paid">Activo</span>' : '<span class="fin-badge void">Inactivo</span>'}</td>
+          <td><button class="btn btn-ghost" style="font-size:.66rem;" onclick="editService(${Number(s.id)})">✏️ Editar</button> <button class="btn btn-danger" style="font-size:.66rem;" onclick="removeService(${Number(s.id)}, '${esc(s.name)}')">🗑️</button></td>
+        </tr>`).join('') : '<tr><td colspan="6">Este abogado aún no tiene servicios. Agrega el primero arriba.</td></tr>'}</tbody>
+      </table></div>`}
+    </div>`;
+}
+
 function renderActiveTab() {
   document.getElementById('errorBanner').classList.remove('show');
   switch (state.activeTab) {
     case 'metrics': renderMetrics(); break; case 'cases': renderCases(); break; case 'users': renderUsers(); break;
-    case 'orders': renderOrders(); break; case 'settings': renderSettings(); break;
+    case 'orders': renderOrders(); break; case 'finance': renderFinance(); break;
+    case 'tariffs':
+      renderTariffs();
+      if (state.selectedLawyerId && state.servicesLoadedFor !== Number(state.selectedLawyerId)) {
+        loadLawyerServices(Number(state.selectedLawyerId));
+      }
+      break;
+    case 'settings': renderSettings(); break;
   }
 }
+
+window.selectTariffLawyer = function(id) {
+  state.selectedLawyerId = Number(id);
+  state.servicesLoadedFor = null;
+  state.lawyerServices = [];
+  renderTariffs();
+  loadLawyerServices(Number(id));
+};
+
+window.openTariffsForLawyer = function(id) {
+  state.selectedLawyerId = Number(id);
+  state.servicesLoadedFor = null;
+  state.lawyerServices = [];
+  state.activeTab = 'tariffs';
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === 'tariffs'));
+  renderActiveTab();
+  loadLawyerServices(Number(id));
+};
+
+async function loadLawyerServices(id) {
+  try {
+    const d = await apiFetch(`/admin/lawyers/${Number(id)}/services`);
+    state.lawyerServices = d.services || [];
+    state.servicesLoadedFor = Number(id);
+    if (state.activeTab === 'tariffs') renderTariffs();
+  } catch (e) { alert(e.message); }
+}
+
+window.submitService = async function(e) {
+  e.preventDefault();
+  const err = document.getElementById('svcFormError');
+  err.style.display = 'none';
+  const body = {
+    name: document.getElementById('svcName').value.trim(),
+    description: document.getElementById('svcDesc').value.trim(),
+    price_usd: Number(document.getElementById('svcPrice').value),
+    lawyer_amount_usd: Number(document.getElementById('svcLawyer').value)
+  };
+  if (body.lawyer_amount_usd > body.price_usd) {
+    err.textContent = 'La parte del abogado no puede superar el precio total.';
+    err.style.display = 'block';
+    return;
+  }
+  try {
+    await apiFetch(`/admin/lawyers/${Number(state.selectedLawyerId)}/services`, {
+      method: 'POST', body: JSON.stringify(body)
+    });
+    document.getElementById('serviceForm').reset();
+    await loadAll();
+    state.servicesLoadedFor = null;
+    await loadLawyerServices(Number(state.selectedLawyerId));
+  } catch (e2) {
+    err.textContent = e2.message;
+    err.style.display = 'block';
+  }
+};
+
+window.editService = async function(id) {
+  const s = (state.lawyerServices || []).find(x => Number(x.id) === Number(id));
+  if (!s) return;
+  const name = prompt('Nombre del servicio:', s.name);
+  if (name === null) return;
+  const price = prompt('Precio total USD:', Number(s.price_usd).toFixed(2));
+  if (price === null) return;
+  const lawyer = prompt('Parte del abogado USD:', Number(s.lawyer_amount_usd).toFixed(2));
+  if (lawyer === null) return;
+  const description = prompt('Descripción (opcional):', s.description || '');
+  if (description === null) return;
+  try {
+    await apiFetch(`/admin/services/${Number(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: name.trim(),
+        description: description.trim(),
+        price_usd: Number(price),
+        lawyer_amount_usd: Number(lawyer)
+      })
+    });
+    await loadLawyerServices(Number(state.selectedLawyerId));
+    await loadAll();
+    state.servicesLoadedFor = null;
+    await loadLawyerServices(Number(state.selectedLawyerId));
+  } catch (e) { alert(e.message); }
+};
+
+window.removeService = async function(id, name) {
+  if (!confirm(`¿Eliminar el servicio "${name}" del tabulador?\nLas órdenes históricas se conservan.`)) return;
+  try {
+    await apiFetch(`/admin/services/${Number(id)}`, { method: 'DELETE' });
+    await loadLawyerServices(Number(state.selectedLawyerId));
+  } catch (e) { alert(e.message); }
+};
+
+window.payCommission = async function(id, amount) {
+  const reference = prompt(`Marcar comisión de $${Number(amount).toFixed(2)} como pagada por el abogado.\nReferencia del pago (opcional):`, '');
+  if (reference === null) return;
+  try {
+    await apiFetch(`/admin/commissions/${Number(id)}/pay`, {
+      method: 'POST', body: JSON.stringify({ reference })
+    });
+    alert('✅ Comisión marcada como pagada');
+    await loadAll();
+  } catch (e) { alert(e.message); }
+};
 
 async function loadAll() {
   document.getElementById('tabContent').innerHTML = '<div class="loading">Cargando...</div>';
   try {
-    const [m, c, u, l, o, s] = await Promise.all([
+    const [m, c, u, l, o, s, f] = await Promise.all([
       apiFetch('/admin/metrics'), apiFetch('/cases'), apiFetch('/admin/users'),
-      apiFetch('/admin/lawyers').catch(() => ({ lawyers: [] })), apiFetch('/payments').catch(() => ({ orders: [] })), apiFetch('/admin/settings/payments').catch(() => ({ value: null }))
+      apiFetch('/admin/lawyers').catch(() => ({ lawyers: [] })), apiFetch('/payments').catch(() => ({ orders: [] })), apiFetch('/admin/settings/payments').catch(() => ({ value: null })),
+      apiFetch('/admin/finance').catch(() => null)
     ]);
     state.metrics = m.metrics; state.cases = c.cases || []; state.users = u.users || []; state.lawyers = l.lawyers || [];
-    state.orders = o.orders || []; state.settings = s.value || {};
+    state.orders = o.orders || []; state.settings = s.value || {}; state.finance = f;
     renderActiveTab();
   } catch (e) {
     const b = document.getElementById('errorBanner'); b.textContent = '⚠ ' + e.message; b.classList.add('show');
