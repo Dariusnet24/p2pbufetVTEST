@@ -304,6 +304,8 @@
       <div id="invServiceWrap" style="display:none;width:100%;">
         <label style="font-size:0.8rem;font-weight:600;">Servicio de tu tabulador</label>
         <select id="invService"></select>
+        <label style="font-size:0.8rem;font-weight:600;margin-top:0.5rem;">Monto base (USD) — puedes aumentarlo si el servicio es mayor</label>
+        <input type="number" id="invBase" step="0.01" min="0.01" placeholder="Monto base" />
         <div id="invServiceInfo" style="margin-top:0.5rem;padding:0.65rem;background:var(--surface-2);border-radius:8px;font-size:0.78rem;color:var(--text-muted);"></div>
         <p style="font-size:0.75rem;color:var(--text-muted);margin:0.5rem 0 0;">¿Falta un servicio? Contacta al administrador para agregarlo a tu tabulador.</p>
       </div>
@@ -1154,7 +1156,14 @@ window.updateServiceBreakdown = () => {
   if (!sel || !info) return;
   const s = (state.lawyerServices || []).find(x => Number(x.id) === Number(sel.value));
   if (!s) { info.textContent = 'Selecciona un servicio.'; return; }
-  info.innerHTML = `Cliente paga <b>$${Number(s.price_usd).toFixed(2)}</b> · Tú recibes <b style="color:var(--neon);">$${Number(s.lawyer_amount_usd).toFixed(2)}</b> · Página <b>$${Number(s.platform_fee_usd).toFixed(2)}</b>`;
+  const baseEl = document.getElementById('invBase');
+  const tabBase = Number(s.base_price_usd || s.lawyer_amount_usd || 0);
+  const base = baseEl && baseEl.value !== '' ? Number(baseEl.value) : tabBase;
+  const rate = Number(s.markup_pct || 0);
+  const fee = Math.round((base * rate / 100) * 100) / 100;
+  const total = Math.round((base + fee) * 100) / 100;
+  const warn = base + 0.001 < tabBase ? `<div style="color:var(--danger);margin-top:4px;">El monto no puede ser menor al precio base del tabulador ($${tabBase.toFixed(2)}).</div>` : '';
+  info.innerHTML = `Recargo aprobado: <b>${rate.toFixed(2)}%</b><br>Cliente paga <b>$${total.toFixed(2)}</b> · Tú recibes <b style="color:var(--neon);">$${base.toFixed(2)}</b> · Página <b>$${fee.toFixed(2)}</b>${warn}`;
 };
 
 window.openInvoiceModal = async () => {
@@ -1174,6 +1183,8 @@ window.openInvoiceModal = async () => {
     sourceWrap.style.display = 'none';
     concept.required = false; amount.required = false;
     concept.disabled = true; amount.disabled = true;
+    const baseElAdmin = document.getElementById('invBase');
+    baseElAdmin.required = false; baseElAdmin.disabled = true;
 
     const sel = document.getElementById('invService');
     const info = document.getElementById('invServiceInfo');
@@ -1191,10 +1202,20 @@ window.openInvoiceModal = async () => {
         return;
       }
       sel.innerHTML = state.lawyerServices.map(s =>
-        `<option value="${Number(s.id)}">${esc(s.name)} — $${Number(s.price_usd).toFixed(2)}</option>`
+        `<option value="${Number(s.id)}">${esc(s.name)} — base $${Number(s.base_price_usd || s.lawyer_amount_usd).toFixed(2)}</option>`
       ).join('');
+      const baseEl = document.getElementById('invBase');
+      baseEl.required = true;
+      baseEl.disabled = false;
+      const first = state.lawyerServices[0];
+      baseEl.value = Number(first.base_price_usd || first.lawyer_amount_usd).toFixed(2);
+      baseEl.oninput = window.updateServiceBreakdown;
       submit.disabled = false;
-      sel.onchange = window.updateServiceBreakdown;
+      sel.onchange = () => {
+        const picked = state.lawyerServices.find(x => Number(x.id) === Number(sel.value));
+        if (picked) baseEl.value = Number(picked.base_price_usd || picked.lawyer_amount_usd).toFixed(2);
+        updateServiceBreakdown();
+      };
       updateServiceBreakdown();
     } catch (err) {
       sel.innerHTML = '<option value="">Error cargando servicios</option>';
@@ -1225,7 +1246,9 @@ document.getElementById('invoiceForm').onsubmit = async (e) => {
   if (isLawyer) {
     const serviceId = Number(document.getElementById('invService').value);
     if (!serviceId) { alert('Selecciona un servicio de tu tabulador.'); return; }
-    payload = { service_id: serviceId, method, notes };
+    const baseAmount = Number(document.getElementById('invBase').value);
+    if (!Number.isFinite(baseAmount) || baseAmount <= 0) { alert('Ingresa un monto base válido.'); return; }
+    payload = { service_id: serviceId, base_amount_usd: baseAmount, method, notes };
   } else {
     payload = {
       client_id: state.caseData.client_id,

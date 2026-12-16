@@ -231,6 +231,8 @@ const invoiceValidators = [
     .isString().trim().isLength({ min: 4, max: 200 })
     .withMessage('Concepto entre 4 y 200 caracteres'),
   body('service_id').optional({ values: 'falsy' }).isInt({ min: 1 }),
+  body('base_amount_usd').optional({ values: 'falsy' })
+    .isFloat({ min: 0.01, max: 1000000 }),
   body('lawyer_id').optional({ values: 'falsy' }).isInt({ min: 1 }),
   body('method').isIn(paySvc.VALID_METHODS).withMessage('Método inválido'),
   body('payment_source').optional().isIn(['admin', 'lawyer'])
@@ -288,6 +290,7 @@ async function createInvoice(req, res, next) {
       method: req.body.method,
       payment_source: paymentSource,
       serviceId,
+      baseAmountUsd: req.body.base_amount_usd,
       notes: req.body.notes
     });
 

@@ -155,7 +155,8 @@ async function createLawyerInvoice({
   method,
   payment_source = 'admin',
   notes,
-  serviceId = null
+  serviceId = null,
+  baseAmountUsd = null
 }) {
   if (!VALID_METHODS.includes(method)) {
     throw httpError(400, 'Método de pago no soportado');
@@ -206,9 +207,24 @@ async function createLawyerInvoice({
     }
 
     const service = services[0];
-    amount = Number(service.price_usd);
-    lawyerAmount = Number(service.lawyer_amount_usd);
-    platformFee = Number(service.platform_fee_usd);
+    const tabBase = Number(service.base_price_usd || service.lawyer_amount_usd);
+    const customBase = baseAmountUsd !== null && baseAmountUsd !== undefined && baseAmountUsd !== ''
+      ? Number(baseAmountUsd)
+      : tabBase;
+    if (!Number.isFinite(customBase) || customBase <= 0) {
+      throw httpError(400, 'Monto base inválido');
+    }
+    if (customBase + 0.001 < tabBase) {
+      throw httpError(
+        400,
+        `El monto no puede ser menor al precio base del tabulador ($${tabBase})`
+      );
+    }
+    const ratePct = Number(service.markup_pct || 0);
+    const platformAmount = Math.round((customBase * ratePct / 100) * 100) / 100;
+    amount = Math.round((customBase + platformAmount) * 100) / 100;
+    lawyerAmount = customBase;
+    platformFee = platformAmount;
     serviceName = service.name;
     serviceRef = service.id;
     cleanConcept = serviceName;

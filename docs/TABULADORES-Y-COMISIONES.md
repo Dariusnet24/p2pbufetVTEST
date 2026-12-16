@@ -95,10 +95,10 @@ Además:
 Al generar un cobro en un expediente:
 
 1. El abogado elige un servicio de su tabulador.
-2. Ve el desglose: cliente paga / tú recibes / página.
-3. El sistema usa **los datos de cobro del abogado** para que el cliente le
-   pague directamente.
-4. Si no existe el servicio, debe contactar al administrador para agregarlo.
+2. Puede aumentar el monto base si el servicio es mayor; el recargo aprobado del servicio se aplica sobre ese monto.
+3. Ve el desglose: cliente paga / tú recibes / página.
+4. El sistema usa **los datos de cobro del plan** para que el cliente pague: plataforma en Bronce, abogado en Plata+.
+5. Si no existe el servicio, debe contactar al administrador para agregarlo.
 
 ---
 

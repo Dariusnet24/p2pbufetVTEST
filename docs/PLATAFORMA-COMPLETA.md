@@ -60,6 +60,7 @@ precio base del abogado + recargo de la plataforma = precio final del cliente
 - El cliente solo ve el **precio final**.
 - Servicios pendientes aparecen en **Panel Admin → 📋 Tabuladores**.
 - Si un abogado no tiene el servicio, lo solicita al administrador.
+- Al generar un cobro, el abogado puede aumentar el monto base de un servicio aprobado (por ejemplo, un caso más grande); el sistema aplica el mismo recargo aprobado y muestra cuánto paga el cliente y cuánto recibe el abogado. No puede bajar del precio base del tabulador.
 
 Rangos iniciales:
 
