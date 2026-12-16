@@ -179,6 +179,7 @@ async function createLawyerInvoice({
   let serviceRef = null;
   let effectiveLawyerId = null;
   let effectiveSource = payment_source;
+  let paymentRoute = payment_source === 'lawyer' ? 'LAWYER' : 'PLATFORM';
 
   if (serviceId !== null && serviceId !== undefined && serviceId !== '') {
     const sid = Number(serviceId);
@@ -187,10 +188,11 @@ async function createLawyerInvoice({
     }
 
     const [services] = await pool.execute(
-      `SELECT s.*, u.full_name AS lawyer_name
+      `SELECT s.*, u.full_name AS lawyer_name, u.plan_code
          FROM lawyer_services s
          JOIN users u ON u.id = s.lawyer_id
         WHERE s.id = ? AND s.lawyer_id = ? AND s.is_active = 1
+          AND s.approval_status = 'APROBADO'
           AND u.is_active = 1 AND u.role = 'lawyer'
         LIMIT 1`,
       [sid, lawyerId]
@@ -211,7 +213,14 @@ async function createLawyerInvoice({
     serviceRef = service.id;
     cleanConcept = serviceName;
     effectiveLawyerId = Number(service.lawyer_id);
-    effectiveSource = 'lawyer';
+    // Bronce: el cliente paga a la plataforma. Plata+: paga directo al abogado.
+    if (String(service.plan_code || 'BRONCE').toUpperCase() === 'BRONCE') {
+      effectiveSource = 'admin';
+      paymentRoute = 'PLATFORM';
+    } else {
+      effectiveSource = 'lawyer';
+      paymentRoute = 'LAWYER';
+    }
   } else {
     amount = normalizeAmount(amountUsd);
     cleanConcept = cleanText(concept, 200);
@@ -222,6 +231,9 @@ async function createLawyerInvoice({
       effectiveLawyerId = Number(lawyerId);
       lawyerAmount = amount;
       platformFee = 0;
+      paymentRoute = 'LAWYER';
+    } else {
+      paymentRoute = 'PLATFORM';
     }
   }
 
@@ -306,8 +318,9 @@ async function createLawyerInvoice({
     `INSERT INTO payment_orders
       (user_id, case_id, concept, method, amount_usd, amount_bs, rate_used,
        is_opening_fee, status, service_id, lawyer_id, service_name,
-       lawyer_amount_usd, platform_fee_usd, payment_instructions, expires_at)
-     VALUES (?,?,?,?,?,?,?,0, 'PENDIENTE', ?, ?, ?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 48 HOUR))`,
+       lawyer_amount_usd, platform_fee_usd, payment_route,
+       payment_instructions, expires_at)
+     VALUES (?,?,?,?,?,?,?,0, 'PENDIENTE', ?, ?, ?, ?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 48 HOUR))`,
     [
       clientId,
       id,
@@ -321,6 +334,7 @@ async function createLawyerInvoice({
       serviceName,
       lawyerAmount,
       platformFee,
+      paymentRoute,
       JSON.stringify(instructions)
     ]
   );
@@ -350,6 +364,7 @@ async function createLawyerInvoice({
     service_name: serviceName,
     lawyer_amount_usd: lawyerAmount,
     platform_fee_usd: platformFee,
+    payment_route: paymentRoute,
     instructions,
     expires_at: new Date(Date.now() + 48 * 3600 * 1000).toISOString()
   };
@@ -556,7 +571,8 @@ async function reportPayment({
     if (
       order.service_id &&
       order.lawyer_id &&
-      Number(order.platform_fee_usd) > 0
+      Number(order.platform_fee_usd) > 0 &&
+      order.payment_route !== 'PLATFORM'
     ) {
       await conn.execute(
         `INSERT INTO lawyer_commissions
@@ -679,7 +695,12 @@ async function reviewPayment(orderId, adminId, { approve, note }) {
 
     // Comisión del abogado: solo se reconoce como deuda cuando el admin
     // verifica el pago reportado por el cliente.
-    if (order.service_id && order.lawyer_id) {
+    if (
+      order.service_id &&
+      order.lawyer_id &&
+      Number(order.platform_fee_usd) > 0 &&
+      order.payment_route !== 'PLATFORM'
+    ) {
       await conn.execute(
         `UPDATE lawyer_commissions
             SET status = ?,
@@ -688,6 +709,26 @@ async function reviewPayment(orderId, adminId, { approve, note }) {
                 payment_reference = COALESCE(payment_reference, ?)
           WHERE order_id = ?`,
         [approve ? 'DEUDA' : 'ANULADA', order.reference || null, id]
+      );
+    }
+
+    // Bronce: la plataforma recibió el dinero y le debe al abogado su base.
+    if (
+      approve &&
+      order.service_id &&
+      order.lawyer_id &&
+      order.payment_route === 'PLATFORM'
+    ) {
+      await conn.execute(
+        `INSERT INTO lawyer_payouts
+          (order_id, lawyer_id, case_id, amount_usd, status, reference)
+         VALUES (?,?,?,?, 'PENDIENTE', ?)
+         ON DUPLICATE KEY UPDATE
+           amount_usd = VALUES(amount_usd),
+           status = IF(status = 'PAGADA', status, 'PENDIENTE'),
+           reference = COALESCE(VALUES(reference), reference)`,
+        [id, order.lawyer_id, order.case_id || null,
+          order.lawyer_amount_usd, order.reference || null]
       );
     }
 

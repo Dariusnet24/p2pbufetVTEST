@@ -7,8 +7,8 @@ const { DRIVER, isS3Configured } = require('../../config/storage');
 const { extensionForMime } = require('../../utils/fileSignature');
 const logger = require('../../utils/logger');
 
-const SAFE_KINDS = new Set(['documents', 'avatars', 'receipts', 'intake']);
-const KEY_RE = /^(documents|avatars|receipts|intake)\/\d{4}\/\d{2}\/[0-9a-f-]{36}(\.[a-z0-9]{2,5})?$/;
+const SAFE_KINDS = new Set(['documents', 'avatars', 'receipts', 'intake', 'kyc']);
+const KEY_RE = /^(documents|avatars|receipts|intake|kyc)\/\d{4}\/\d{2}\/[0-9a-f-]{36}(\.[a-z0-9]{2,5})?$/;
 
 let driver = null;
 

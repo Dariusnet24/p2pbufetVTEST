@@ -6,6 +6,8 @@ const caseSvc = require('../services/case.service');
 const paySvc = require('../services/payment.service');
 const docSvc = require('../services/document.service');
 const settingsSvc = require('../services/settings.service');
+const platformSvc = require('../services/platform.service');
+const preacceptSvc = require('../services/preaccept.service');
 const { pool } = require('../config/db');
 const { cleanText } = require('../utils/sanitize');
 const logger = require('../utils/logger');
@@ -40,7 +42,9 @@ const createValidators = [
   body('description').optional({ values: 'falsy' }).isString()
     .isLength({ max: 5000 }),
   body('case_type').isIn(VALID_CASE_TYPES).withMessage('Tipo de caso inválido'),
-  body('priority').optional().isIn(['low', 'medium', 'high', 'critical'])
+  body('priority').optional().isIn(['low', 'medium', 'high', 'critical']),
+  body('referral_code').optional({ values: 'falsy' }).isString().trim()
+    .isLength({ min: 4, max: 40 })
 ];
 
 async function create(req, res, next) {
@@ -56,13 +60,56 @@ async function create(req, res, next) {
       });
     }
 
+    await platformSvc.assertKycApproved(req.user);
+
+    let referral = null;
+    const rawCode = req.body.referral_code ? String(req.body.referral_code).trim() : null;
+    if (rawCode) {
+      referral = await platformSvc.lookupLawyer(rawCode);
+      if (!referral || !referral.is_active) {
+        return res.status(400).json({ error: 'ID de abogado no válido o inactivo' });
+      }
+      if (referral.kyc_status !== 'APROBADO') {
+        return res.status(400).json({
+          error: 'El abogado todavía no tiene su KYC aprobado. Elige otro o deja el caso en cola.'
+        });
+      }
+    } else {
+      const [pref] = await pool.execute(
+        `SELECT preferred_lawyer_id FROM users WHERE id = ? LIMIT 1`,
+        [req.user.id]
+      );
+      if (pref[0]?.preferred_lawyer_id) {
+        const candidate = await platformSvc.getLawyerById(pref[0].preferred_lawyer_id);
+        if (candidate && candidate.is_active && candidate.kyc_status === 'APROBADO') {
+          referral = candidate;
+        }
+      }
+    }
+
     const result = await caseSvc.createCase({
       clientId: req.user.id,
       title: req.body.title,
       description: req.body.description,
       caseType: req.body.case_type,
-      priority: req.body.priority || 'medium'
+      priority: req.body.priority || 'medium',
+      referralLawyerId: referral ? referral.id : null,
+      referralCode: referral ? (referral.lawyer_public_id || referral.public_id) : null,
+      source: referral ? 'REFERIDO' : 'COLA'
     });
+
+    let preacceptance = null;
+    if (referral) {
+      try {
+        preacceptance = await preacceptSvc.createPreacceptance({
+          caseId: result.id,
+          lawyerId: referral.id,
+          createdBy: req.user.id
+        });
+      } catch (preErr) {
+        logger.warn({ err: preErr.message, caseId: result.id }, 'No se pudo crear pre-aceptación');
+      }
+    }
 
     let paymentOrder = null;
     try {
@@ -86,7 +133,15 @@ async function create(req, res, next) {
       logger.warn({ err: payErr.message }, 'No se pudo generar cobro de apertura');
     }
 
-    return res.status(201).json({ success: true, case: result, payment_order: paymentOrder });
+    return res.status(201).json({
+      success: true,
+      case: result,
+      payment_order: paymentOrder,
+      referral: referral
+        ? { public_id: referral.lawyer_public_id || referral.public_id, full_name: referral.full_name }
+        : null,
+      preacceptance
+    });
   } catch (err) {
     return next(err);
   }
@@ -121,13 +176,14 @@ async function assignLawyer(req, res, next) {
     const { lawyer_id, is_lead } = req.body;
     if (!lawyer_id) return res.status(400).json({ error: 'lawyer_id requerido' });
 
-    const result = await caseSvc.assignLawyer({
+    // Asignación con pre-aceptación: el abogado todavía debe aceptar antes
+    // de recibir acceso al expediente.
+    const result = await preacceptSvc.createPreacceptance({
       caseId: req.case.id,
       lawyerId: Number(lawyer_id),
-      grantedBy: req.user.id,
-      isLead: Boolean(is_lead)
+      createdBy: req.user.id
     });
-    return res.json({ success: true, ...result });
+    return res.json({ success: true, preacceptance: result });
   } catch (err) {
     return next(err);
   }

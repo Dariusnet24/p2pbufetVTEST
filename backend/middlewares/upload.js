@@ -11,7 +11,7 @@ const {
   MAX_UPLOAD_MB,
   ALLOWED_MIME
 } = require('../config/storage');
-const { assertRealFileType } = require('../utils/fileSignature');
+const { assertRealFileType, assertRealKycFileType, KYC_ALLOWED_MIME } = require('../utils/fileSignature');
 
 const memory = multer.memoryStorage();
 
@@ -44,6 +44,51 @@ const proofUpload = buildUploader().single('proof');
 const avatarUpload = buildUploader({ maxBytes: 5 * 1024 * 1024 }).single('avatar');
 const intakeUpload = buildUploader().single('evidence_image');
 
+const KYC_MAX_BYTES = 25 * 1024 * 1024;
+
+function buildKycUploader() {
+  return multer({
+    storage: memory,
+    limits: {
+      fileSize: KYC_MAX_BYTES,
+      files: 8,
+      fields: 30,
+      fieldSize: 1024 * 1024
+    },
+    fileFilter(_req, file, cb) {
+      const declared = String(file.mimetype || '').toLowerCase();
+      if (!KYC_ALLOWED_MIME.includes(declared)) {
+        const err = new Error(
+          'Tipo de archivo KYC no permitido. Usa JPG, PNG, WEBP, GIF, PDF, MP4 o WEBM.'
+        );
+        err.status = 415;
+        err.code = 'UNSUPPORTED_MEDIA_TYPE';
+        return cb(err);
+      }
+      cb(null, true);
+    }
+  }).fields([
+    { name: 'documents', maxCount: 5 },
+    { name: 'video', maxCount: 1 },
+    { name: 'photo', maxCount: 1 }
+  ]);
+}
+
+function verifyKycFiles(req, _res, next) {
+  try {
+    const groups = req.files || {};
+    for (const list of Object.values(groups)) {
+      for (const file of list) {
+        file.mimetype = assertRealKycFileType(file);
+        file.detectedMime = file.mimetype;
+      }
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
 /**
  * Verifica la firma real del archivo y fija el MIME autoritativo.
  */
@@ -65,6 +110,7 @@ module.exports = {
   uploadProof: [proofUpload, verifyFileSignature],
   uploadAvatar: [avatarUpload, verifyFileSignature],
   uploadIntake: [intakeUpload, verifyFileSignature],
+  uploadKyc: [buildKycUploader(), verifyKycFiles],
   verifyFileSignature,
   MAX_UPLOAD_MB
 };

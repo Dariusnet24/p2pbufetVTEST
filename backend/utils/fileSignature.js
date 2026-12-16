@@ -10,8 +10,15 @@ const MIME_TO_EXT = Object.freeze({
   'image/png': 'png',
   'image/webp': 'webp',
   'image/gif': 'gif',
-  'application/pdf': 'pdf'
+  'application/pdf': 'pdf',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm'
 });
+
+const KYC_ALLOWED_MIME = Object.freeze([
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+  'application/pdf', 'video/mp4', 'video/webm'
+]);
 
 function ascii(buffer, start, length) {
   return buffer.subarray(start, start + length).toString('latin1');
@@ -49,6 +56,20 @@ function detectMime(buffer) {
   // WEBP: "RIFF" .... "WEBP"
   if (ascii(buffer, 0, 4) === 'RIFF' && ascii(buffer, 8, 4) === 'WEBP') {
     return 'image/webp';
+  }
+
+  // MP4 / MOV: "ftyp" en el byte 4
+  if (buffer.length >= 12 && ascii(buffer, 4, 4) === 'ftyp') {
+    const brand = ascii(buffer, 8, 3);
+    return brand === 'qt ' ? 'video/quicktime' : 'video/mp4';
+  }
+
+  // WEBM: cabecera EBML (1A 45 DF A3)
+  if (
+    buffer[0] === 0x1a && buffer[1] === 0x45 &&
+    buffer[2] === 0xdf && buffer[3] === 0xa3
+  ) {
+    return 'video/webm';
   }
 
   return null;
@@ -93,11 +114,39 @@ function assertRealFileType(file) {
   return detected;
 }
 
+function isKycAllowedMime(mime) {
+  return KYC_ALLOWED_MIME.includes(String(mime || '').toLowerCase());
+}
+
+/**
+ * Validación para KYC: imágenes, PDF y video (MP4/WEBM).
+ */
+function assertRealKycFileType(file) {
+  const detected = detectMime(file && file.buffer);
+  if (!detected || !isKycAllowedMime(detected)) {
+    throw Object.assign(
+      new Error('El archivo KYC no es una imagen, PDF o video válido'),
+      { status: 415, code: 'INVALID_FILE_TYPE' }
+    );
+  }
+  const declared = String(file.mimetype || '').toLowerCase();
+  if (declared && isKycAllowedMime(declared) && declared !== detected) {
+    throw Object.assign(
+      new Error('El contenido del archivo no coincide con su tipo declarado'),
+      { status: 415, code: 'MIME_MISMATCH' }
+    );
+  }
+  return detected;
+}
+
 module.exports = {
   detectMime,
   isAllowedMime,
+  isKycAllowedMime,
   extensionForMime,
   isAllowedExtension,
   assertRealFileType,
-  MIME_TO_EXT
+  assertRealKycFileType,
+  MIME_TO_EXT,
+  KYC_ALLOWED_MIME
 };

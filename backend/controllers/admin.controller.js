@@ -3,6 +3,7 @@ const { pool } = require('../config/db');
 const settings = require('../services/settings.service');
 const caseSvc = require('../services/case.service');
 const quotaSvc = require('../services/storageQuota.service');
+const platformSvc = require('../services/platform.service');
 const { hashPassword } = require('../services/auth.service');
 const { body, validationResult } = require('express-validator');
 const { cleanText } = require('../utils/sanitize');
@@ -32,7 +33,9 @@ async function listUsers(_req, res, next) {
   try {
     const [rows] = await pool.execute(
       `SELECT id, email, full_name, phone, role, is_active,
-              totp_enabled, created_at, last_login_at
+              totp_enabled, plan_code, kyc_status, lawyer_public_id,
+              corporate_email, membership_expires_at,
+              created_at, last_login_at
          FROM users ORDER BY created_at DESC LIMIT 500`
     );
     return res.json({ success: true, users: rows });
@@ -44,7 +47,8 @@ async function listUsers(_req, res, next) {
 async function listLawyers(_req, res, next) {
   try {
     const [rows] = await pool.execute(
-      `SELECT id, email, full_name, is_active
+      `SELECT id, email, full_name, is_active, plan_code, kyc_status,
+              lawyer_public_id, specialties, firm_name
          FROM users WHERE role = 'lawyer' AND is_active = 1
          ORDER BY full_name ASC`
     );
@@ -85,6 +89,7 @@ async function createUser(req, res, next) {
       { adminId: req.user.id, userId: r.insertId, role },
       'Usuario creado por admin'
     );
+    if (role === 'lawyer') await platformSvc.ensureLawyerPublicId(r.insertId);
 
     return res.status(201).json({ success: true, user_id: r.insertId });
   } catch (err) {

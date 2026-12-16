@@ -11,7 +11,9 @@ const logger = require('../utils/logger');
 
 const PUBLIC_FIELDS = [
   'id', 'email', 'full_name', 'phone', 'document_id', 'birth_date',
-  'role', 'is_active', 'totp_enabled', 'created_at', 'last_login_at'
+  'role', 'is_active', 'totp_enabled', 'created_at', 'last_login_at',
+  'plan_code', 'kyc_status', 'lawyer_public_id', 'specialties', 'firm_name',
+  'corporate_email', 'membership_expires_at', 'preferred_lawyer_id'
 ];
 
 function httpError(status, message) {

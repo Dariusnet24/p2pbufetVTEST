@@ -10,6 +10,7 @@ const { intakeLimiter } = require('../middlewares/rateLimiter');
 const { uploadIntake } = require('../middlewares/upload');
 const ctrl = require('../controllers/case.controller');
 const appointmentCtrl = require('../controllers/appointment.controller');
+const chatCtrl = require('../controllers/chat.controller');
 
 // Público: formulario SOS (rate limit estricto)
 router.post(
@@ -23,6 +24,8 @@ router.post(
 router.get('/', auth, scopeFilter('cases'), ctrl.listMine);
 router.post('/', auth, requireRole('client'), ctrl.createValidators, ctrl.create);
 router.get('/:id', auth, assertCaseAccess, ctrl.detail);
+router.get('/:id/messages', auth, assertCaseAccess, chatCtrl.list);
+router.post('/:id/messages', auth, assertCaseAccess, chatCtrl.send);
 router.post('/:id/updates', auth, assertCaseAccess, ctrl.addUpdate);
 
 // Citas Zoom

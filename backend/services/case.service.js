@@ -24,9 +24,19 @@ async function generateCaseCode() {
   return `CRIP-${year}-${String(next).padStart(4, '0')}`;
 }
 
-async function createCase({ clientId, title, description, caseType, priority = 'medium' }) {
+async function createCase({
+  clientId,
+  title,
+  description,
+  caseType,
+  priority = 'medium',
+  referralLawyerId = null,
+  referralCode = null,
+  source = 'COLA'
+}) {
   const cleanTitle = cleanText(title, 200);
   const cleanDescription = cleanText(description, 5000);
+  const cleanSource = ['DIRECTO', 'REFERIDO', 'COLA'].includes(source) ? source : 'COLA';
 
   // Reintenta si dos requests generan el mismo código a la vez.
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -34,9 +44,11 @@ async function createCase({ clientId, title, description, caseType, priority = '
     try {
       const [r] = await pool.execute(
         `INSERT INTO cases
-          (case_code, client_id, title, description, case_type, priority, status)
-         VALUES (?,?,?,?,?,?, 'PENDIENTE_ASIGNACION')`,
-        [caseCode, clientId, cleanTitle, cleanDescription || null, caseType, priority]
+          (case_code, client_id, title, description, case_type, priority, status,
+           referral_lawyer_id, referral_code, source)
+         VALUES (?,?,?,?,?,?, 'PENDIENTE_ASIGNACION', ?, ?, ?)`,
+        [caseCode, clientId, cleanTitle, cleanDescription || null, caseType, priority,
+          referralLawyerId || null, referralCode || null, cleanSource]
       );
       return { id: r.insertId, case_code: caseCode };
     } catch (err) {
@@ -51,6 +63,11 @@ async function listCases(scope) {
   const sql = `
     SELECT c.id, c.case_code, c.title, c.case_type, c.priority, c.status,
            c.storage_limit_mb, c.opened_at, c.updated_at,
+           c.source, c.referral_lawyer_id, c.referral_code,
+           (SELECT p.status FROM case_preacceptances p
+             WHERE p.case_id = c.id ORDER BY p.created_at DESC LIMIT 1) AS preaccept_status,
+           (SELECT p.expires_at FROM case_preacceptances p
+             WHERE p.case_id = c.id ORDER BY p.created_at DESC LIMIT 1) AS preaccept_expires_at,
            cl.full_name AS client_name, cl.email AS client_email,
            COALESCE((
              SELECT SUM(COALESCE(d.file_size_bytes, d.file_size_kb * 1024, 0))
@@ -368,6 +385,16 @@ async function getCaseFullDetail(caseId, requester) {
     [caseId]
   );
 
+  const [preacceptRows] = await pool.execute(
+    `SELECT p.id, p.status, p.expires_at, p.responded_at, p.reason,
+            p.created_at, u.full_name AS lawyer_name, u.lawyer_public_id
+       FROM case_preacceptances p
+       JOIN users u ON u.id = p.lawyer_id
+      WHERE p.case_id = ?
+      ORDER BY p.created_at DESC LIMIT 1`,
+    [caseId]
+  );
+
   return {
     case: caseRow,
     lawyers,
@@ -378,7 +405,8 @@ async function getCaseFullDetail(caseId, requester) {
       return serialized;
     }),
     appointments,
-    payments
+    payments,
+    preacceptance: preacceptRows[0] || null
   };
 }
 
