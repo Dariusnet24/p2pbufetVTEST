@@ -270,7 +270,8 @@ async function openKycFile(id, kind, index = 0) {
     file = docs[idx] || null;
   }
   if (!file || !file.key) throw httpError(404, 'Archivo KYC no encontrado');
-  const stream = await storage.open(file.key);
+  const opened = await storage.open(file.key);
+  const stream = opened.stream;
   const ext = String(file.key || '').split('.').pop().toLowerCase();
   const mimeByExt = {
     jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
