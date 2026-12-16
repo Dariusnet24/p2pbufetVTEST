@@ -14,7 +14,7 @@
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ],
   "shortcuts": [
-    { "name": "Mis casos", "url": "/app.html#casos", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Mis casos", "url": "/app.html#cases", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Mis documentos", "url": "/app.html#docs", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

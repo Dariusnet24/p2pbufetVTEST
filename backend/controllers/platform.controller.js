@@ -163,19 +163,24 @@ async function registerLawyer(req, res, next) {
     const userId = r.insertId;
     await platformSvc.ensureLawyerPublicId(userId);
 
-    await kycSvc.submitKyc(
-      { id: userId, role: 'lawyer', email },
-      {
-        full_name: fullName,
-        document_type: req.body.document_type,
-        document_number: req.body.document_number || documentId,
-        phone,
-        address: req.body.address,
-        professional_data: professional,
-        notes: req.body.notes
-      },
-      req.files || {}
-    );
+    try {
+      await kycSvc.submitKyc(
+        { id: userId, role: 'lawyer', email },
+        {
+          full_name: fullName,
+          document_type: req.body.document_type,
+          document_number: req.body.document_number || documentId,
+          phone,
+          address: req.body.address,
+          professional_data: professional,
+          notes: req.body.notes
+        },
+        req.files || {}
+      );
+    } catch (kycErr) {
+      await pool.execute('DELETE FROM users WHERE id = ?', [userId]).catch(() => {});
+      throw kycErr;
+    }
 
     await platformSvc.acceptAllRequiredPolicies(
       { id: userId, role: 'lawyer' },

@@ -19,6 +19,13 @@ function parseJson(value, fallback) {
   try { return JSON.parse(value); } catch { return fallback; }
 }
 
+function redactContact(value) {
+  return String(value || '')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[contacto oculto]')
+    .replace(/(?:\+?58|0)?\s?4(?:12|14|16|24|26)\s?-?\d{3}\s?-?\d{4}\b/g, '[teléfono oculto]')
+    .replace(/\b(?:\+?\d[\d\s().-]{8,}\d)\b/g, '[número oculto]');
+}
+
 function serialize(row) {
   return {
     id: row.id,
@@ -114,10 +121,10 @@ async function createPreacceptance({ caseId, lawyerId, createdBy }) {
 
   const summary = {
     case_code: caseRow.case_code,
-    title: cleanText(caseRow.title, 200),
+    title: redactContact(cleanText(caseRow.title, 200)),
     case_type: caseRow.case_type,
     priority: caseRow.priority,
-    description: cleanText(caseRow.description || '', 500),
+    description: redactContact(cleanText(caseRow.description || '', 500)),
     documents_count: Number(caseRow.documents_count || 0),
     client_kyc: 'Verificado',
     note: 'No verás nombre, contacto, documentos ni dirección del cliente hasta aceptar.'

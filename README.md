@@ -30,6 +30,7 @@ desplegado en **Railway**.
 - **[Dominio, DNS y Aztlan TI](docs/DOMINIO-Y-DNS.md)** — por qué aparece el sitio por defecto de Hostinger y cómo diagnosticar caché/DNS.
 - **[Casos: archivar, borrar y cuota](docs/CASOS-Y-CUOTA.md)** — botones de admin, borrado total y límites de MB por expediente.
 - **[Tabuladores y comisiones](docs/TABULADORES-Y-COMISIONES.md)** — precios por abogado, reparto abogado/página y deudas.
+- **[Plataforma completa](docs/PLATAFORMA-COMPLETA.md)** — KYC, planes, referidos, pre-aceptación, chat, políticas y app Android.
 - **[Variables de entorno](backend/.env.example)** — plantilla completa.
 
 ## Estructura
