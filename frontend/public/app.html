@@ -235,7 +235,7 @@ function homeView(){
 
 function caseItem(c){
   const [label, cls] = STATUS[c.status] || [c.status,''];
-  return `<a class="case-item" href="/case-detail.html?id=${Number(c.id)}">
+  return `<a class="case-item" href="/case-detail?id=${Number(c.id)}">
     <div style="flex:1;min-width:0"><span class="meta" style="color:var(--gold)">${esc(c.case_code)}</span><strong>${esc(c.title)}</strong>
     <div class="meta">${esc(TYPE_LABELS[c.case_type]||c.case_type)} · ${esc(c.updated_at?dt(c.updated_at):'')}</div></div>
     <span class="status">${esc(label)}</span>

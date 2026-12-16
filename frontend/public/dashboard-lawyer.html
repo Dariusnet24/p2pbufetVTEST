@@ -352,7 +352,7 @@ function renderCases() {
 window.viewCase = (caseId) => {
   localStorage.setItem('last_case_token', getToken());
   localStorage.setItem('last_case_id', caseId);
-  window.location.href = `/case-detail.html?id=${caseId}`;
+  window.location.href = `/case-detail?id=${caseId}`;
 };
 
 async function loadCases() {

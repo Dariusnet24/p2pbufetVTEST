@@ -241,7 +241,7 @@ async function acceptPreacceptance(id, lawyerId) {
     type: 'preacceptance',
     title: 'Tu abogado aceptó el caso',
     body: `El caso ${pre.case_code} fue aceptado. Ya puedes comunicarte dentro de la plataforma.`,
-    link: `/case-detail.html?id=${pre.case_id}`
+    link: `/case-detail?id=${pre.case_id}`
   });
   await platformSvc.notifyAdmins({
     type: 'preacceptance',
@@ -289,7 +289,7 @@ async function rejectPreacceptance(id, lawyerId, reason) {
     type: 'preacceptance',
     title: 'El abogado no aceptó el caso',
     body: 'La plataforma revisará tu caso y asignará otro abogado especializado.',
-    link: `/case-detail.html?id=${pre.case_id}`
+    link: `/case-detail?id=${pre.case_id}`
   });
   return { rejected: true, preacceptance_id: preId };
 }

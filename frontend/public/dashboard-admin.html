@@ -342,7 +342,7 @@ async function apiFetch(path, options = {}) {
 
 window.openCaseDetail = function(id) {
   if (!id) { alert('Error: ID de caso no válido'); return; }
-  window.location.href = '/case-detail.html?id=' + id;
+  window.location.href = '/case-detail?id=' + id;
 };
 
 window.openAssignModal = async function(caseId) {
@@ -1126,7 +1126,7 @@ document.getElementById('createUserForm').addEventListener('submit', window.subm
   localStorage.setItem('last_case_token', getToken());
   localStorage.setItem('last_case_id', id);
   // Navegamos a la página
-  window.location.href = '/case-detail.html?id=' + id;
+  window.location.href = '/case-detail?id=' + id;
 };
 </script>
 </body>
