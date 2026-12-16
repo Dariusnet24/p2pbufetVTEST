@@ -324,11 +324,26 @@ async function reviewKyc(id, adminId, { status, note }) {
   return { updated: true, id: kycId, status };
 }
 
+async function deleteKyc(id) {
+  const kycId = Number(id);
+  const [rows] = await pool.execute('SELECT * FROM kyc_submissions WHERE id = ? LIMIT 1', [kycId]);
+  if (!rows.length) throw httpError(404, 'Solicitud KYC no encontrada');
+  const row = rows[0];
+  const docs = parseJson(row.document_keys, []);
+  await pool.execute('DELETE FROM kyc_submissions WHERE id = ?', [kycId]);
+  await pool.execute("UPDATE users SET kyc_status = 'NO_INICIADO' WHERE id = ?", [row.user_id]);
+  for (const d of docs) if (d.key) await storage.remove(d.key).catch(() => {});
+  if (row.video_key) await storage.remove(row.video_key).catch(() => {});
+  if (row.photo_key) await storage.remove(row.photo_key).catch(() => {});
+  return { deleted: true, id: kycId, user_id: row.user_id };
+}
+
 module.exports = {
   getMyKyc,
   submitKyc,
   listKyc,
   getKycById,
   openKycFile,
-  reviewKyc
+  reviewKyc,
+  deleteKyc
 };

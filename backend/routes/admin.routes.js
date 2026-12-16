@@ -48,6 +48,7 @@ router.get('/kyc', kycCtrl.adminList);
 router.get('/kyc/:id', kycCtrl.adminDetail);
 router.get('/kyc/:id/file/:kind/:index?', kycCtrl.adminFile);
 router.post('/kyc/:id/review', kycCtrl.adminReview);
+router.delete('/kyc/:id', kycCtrl.adminDelete);
 
 // Pre-aceptación / cola
 router.get('/preacceptances', preacceptCtrl.adminList);

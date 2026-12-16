@@ -57,6 +57,12 @@ async function adminFile(req, res, next) {
   } catch (err) { return next(err); }
 }
 
+async function adminDelete(req, res, next) {
+  try {
+    return res.json({ success: true, ...(await kycSvc.deleteKyc(req.params.id)) });
+  } catch (err) { return next(err); }
+}
+
 async function adminReview(req, res, next) {
   try {
     const result = await kycSvc.reviewKyc(req.params.id, req.user.id, {
@@ -67,4 +73,4 @@ async function adminReview(req, res, next) {
   } catch (err) { return next(err); }
 }
 
-module.exports = { myKyc, submit, adminList, adminDetail, adminFile, adminReview };
+module.exports = { myKyc, submit, adminList, adminDetail, adminFile, adminReview, adminDelete };

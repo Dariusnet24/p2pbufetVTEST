@@ -660,7 +660,8 @@ function renderKyc() {
       <td class="mono" style="font-size:.66rem;">${esc(k.submitted_at ? new Date(k.submitted_at).toLocaleString('es-VE') : '—')}</td>
       <td><button class="btn btn-primary" style="font-size:.64rem;" onclick="reviewKyc(${Number(k.id)}, 'APROBADO')">Aprobar</button>
         <button class="btn btn-danger" style="font-size:.64rem;" onclick="reviewKyc(${Number(k.id)}, 'RECHAZADO')">Rechazar</button>
-        <button class="btn btn-ghost" style="font-size:.64rem;" onclick="reviewKyc(${Number(k.id)}, 'REQUIERE_INFO')">Pedir info</button></td>
+        <button class="btn btn-ghost" style="font-size:.64rem;" onclick="reviewKyc(${Number(k.id)}, 'REQUIERE_INFO')">Pedir info</button>
+        <button class="btn btn-ghost" style="font-size:.64rem;color:var(--danger);" onclick="deleteKyc(${Number(k.id)})">🗑️</button></td>
     </tr>`).join('') : '<tr><td colspan="7">No hay solicitudes KYC.</td></tr>'}</tbody>
   </table></div>`;
 }
@@ -672,6 +673,10 @@ window.openKycFile = async (id, kind, index) => {
     window.open(url, '_blank', 'noopener');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (e) { alert(e.message); }
+};
+window.deleteKyc = async (id) => {
+  if (!confirm('¿Eliminar esta solicitud KYC y sus archivos? El usuario quedará sin KYC aprobado.')) return;
+  try { await apiFetch(`/admin/kyc/${Number(id)}`, { method: 'DELETE' }); alert('KYC eliminado'); loadAll(); } catch (e) { alert(e.message); }
 };
 window.reviewKyc = async (id, status) => {
   const note = prompt(`Nota para el usuario (${status}):`, '') || '';
