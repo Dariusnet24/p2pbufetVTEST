@@ -10,6 +10,7 @@
     "test:smoke": "node scripts/smoke.js",
     "db:migrate": "node scripts/migrate.js",
     "db:migrate:dry": "node scripts/migrate.js --dry-run",
+    "db:migrate:platform": "node scripts/migrate-platform.js",
     "check": "node scripts/check-syntax.js"
   },
   "dependencies": {
