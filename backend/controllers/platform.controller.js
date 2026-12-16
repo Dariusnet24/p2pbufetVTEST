@@ -248,6 +248,32 @@ async function adminPayMembership(req, res, next) {
 // ------------------------------------------------------------------
 // Admin: políticas
 // ------------------------------------------------------------------
+async function adminSetCorporateEmail(req, res, next) {
+  try {
+    const userId = Number(req.params.id);
+    const [rows] = await pool.execute(
+      `SELECT id, role, plan_code, corporate_email FROM users WHERE id = ? LIMIT 1`,
+      [userId]
+    );
+    if (!rows.length || rows[0].role !== 'lawyer') {
+      return res.status(404).json({ error: 'Abogado no encontrado' });
+    }
+    const email = String(req.body.corporate_email || '').trim().toLowerCase() || null;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Correo corporativo inválido' });
+    }
+    if (email && String(rows[0].plan_code).toUpperCase() === 'BRONCE') {
+      return res.status(409).json({ error: 'El correo corporativo requiere plan Plata, Oro o Diamante' });
+    }
+    const accounts = Math.max(0, Number(req.body.email_accounts) || (email ? 1 : 0));
+    await pool.execute(
+      'UPDATE users SET corporate_email = ?, email_accounts = ? WHERE id = ?',
+      [email, accounts, userId]
+    );
+    return res.json({ success: true, user_id: userId, corporate_email: email, email_accounts: accounts });
+  } catch (err) { return next(err); }
+}
+
 async function adminPolicies(req, res, next) {
   try {
     return res.json({ success: true, policies: await platformSvc.listPolicies() });
@@ -291,6 +317,7 @@ module.exports = {
   adminMemberships,
   adminCreateMembership,
   adminPayMembership,
+  adminSetCorporateEmail,
   adminPolicies,
   adminCreatePolicy,
   adminUpdatePolicy,

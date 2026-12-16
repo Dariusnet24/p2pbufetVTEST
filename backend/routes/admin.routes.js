@@ -35,6 +35,7 @@ router.delete('/plans/:id', platformCtrl.adminDeletePlan);
 router.get('/memberships', platformCtrl.adminMemberships);
 router.post('/users/:id/memberships', platformCtrl.adminCreateMembership);
 router.post('/memberships/:id/pay', platformCtrl.adminPayMembership);
+router.put('/users/:id/corporate-email', platformCtrl.adminSetCorporateEmail);
 
 // Políticas
 router.get('/policies', platformCtrl.adminPolicies);

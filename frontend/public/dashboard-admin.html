@@ -439,6 +439,18 @@ window.submitCreateUser = async function(e) {
   finally { btn.disabled = false; btn.textContent = '💾 Crear usuario'; }
 };
 
+window.setCorporateEmail = async function(id, current) {
+  const email = prompt('Correo corporativo del abogado (solo Plata o superior):', current || '');
+  if (email === null) return;
+  const accounts = prompt('Cantidad de buzones activos:', '1');
+  if (accounts === null) return;
+  try {
+    await apiFetch(`/admin/users/${Number(id)}/corporate-email`, { method: 'PUT', body: JSON.stringify({ corporate_email: email.trim(), email_accounts: Number(accounts) || 0 }) });
+    alert('Correo corporativo actualizado');
+    loadAll();
+  } catch (e) { alert(e.message); }
+};
+
 window.toggleUser = async function(id) { if (!confirm('¿Cambiar estado?')) return; try { await apiFetch(`/admin/users/${Number(id)}/toggle`, { method: 'PATCH' }); loadAll(); } catch (e) { alert(e.message); } };
 
 window.changeCaseLimit = async function(caseId, current) {
@@ -574,7 +586,7 @@ function renderUsers() {
   c.innerHTML = `<div style="margin-bottom:1rem;"><button class="btn btn-primary" onclick="openCreateUserModal()">+ Nuevo usuario</button></div>
     <table style="width:100%;border-collapse:collapse;background:white;border-radius:12px;overflow:hidden;">
       <thead><tr style="background:var(--surface-2);"><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">ID</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Email</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Nombre</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Rol</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Plan</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">KYC</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">ID abogado</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Activo</th><th style="padding:0.75rem;text-align:left;font-size:0.75rem;">Acción</th></tr></thead>
-      <tbody>${state.users.map(u => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem;" class="mono">${Number(u.id)}</td><td style="padding:0.75rem;">${esc(u.email)}</td><td style="padding:0.75rem;">${esc(u.full_name)}</td><td style="padding:0.75rem;"><span class="badge badge-info">${esc(u.role)}</span></td><td style="padding:0.75rem;"><span class="mono" style="font-size:.7rem;">${esc(u.plan_code || '—')}</span></td><td style="padding:0.75rem;">${kycBadge(u.kyc_status || 'NO_INICIADO')}</td><td style="padding:0.75rem;" class="mono" style="font-size:.65rem;">${esc(u.lawyer_public_id || '—')}</td><td style="padding:0.75rem;">${u.is_active ? '✅' : '🚫'}</td><td style="padding:0.75rem;"><button class="btn btn-ghost" onclick="toggleUser(${Number(u.id)})">${u.is_active ? 'Desactivar' : 'Activar'}</button></td></tr>`).join('')}</tbody>
+      <tbody>${state.users.map(u => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem;" class="mono">${Number(u.id)}</td><td style="padding:0.75rem;">${esc(u.email)}</td><td style="padding:0.75rem;">${esc(u.full_name)}</td><td style="padding:0.75rem;"><span class="badge badge-info">${esc(u.role)}</span></td><td style="padding:0.75rem;"><span class="mono" style="font-size:.7rem;">${esc(u.plan_code || '—')}</span></td><td style="padding:0.75rem;">${kycBadge(u.kyc_status || 'NO_INICIADO')}</td><td style="padding:0.75rem;" class="mono">${esc(u.lawyer_public_id || '—')}</td><td style="padding:0.75rem;">${u.is_active ? '✅' : '🚫'}</td><td style="padding:0.75rem;"><button class="btn btn-ghost" onclick="toggleUser(${Number(u.id)})">${u.is_active ? 'Desactivar' : 'Activar'}</button>${u.role === 'lawyer' ? ` <button class="btn btn-ghost" onclick="setCorporateEmail(${Number(u.id)}, '${esc(u.corporate_email || '')}')">✉️</button>` : ''}</td></tr>`).join('')}</tbody>
     </table>`;
 }
 

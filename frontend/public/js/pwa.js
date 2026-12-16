@@ -33,7 +33,7 @@
     btn.id = 'pwaInstallBtn';
     btn.type = 'button';
     btn.innerHTML = '📲 Instalar app';
-    btn.style.cssText = 'position:fixed;z-index:9000;right:14px;bottom:14px;padding:.75rem 1rem;border-radius:999px;border:1px solid rgba(212,175,55,.6);background:linear-gradient(135deg,#0b1224,#1a2742);color:#e8c56b;font-family:IBM Plex Mono,monospace;font-size:.72rem;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer;';
+    btn.style.cssText = 'position:fixed;z-index:9000;right:14px;bottom:' + (location.pathname.indexOf('app.html') >= 0 ? '92px' : '14px') + ';padding:.75rem 1rem;border-radius:999px;border:1px solid rgba(212,175,55,.6);background:linear-gradient(135deg,#0b1224,#1a2742);color:#e8c56b;font-family:IBM Plex Mono,monospace;font-size:.72rem;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer;';
     btn.addEventListener('click', function () {
       if (deferred) {
         deferred.prompt();

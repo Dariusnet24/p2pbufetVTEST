@@ -10,7 +10,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { STORAGE_DIR } = require('../../config/storage');
 
-const KEY_RE = /^(documents|avatars|receipts|intake)\/\d{4}\/\d{2}\/[0-9a-f-]{36}(\.[a-z0-9]{2,5})?$/;
+const KEY_RE = /^(documents|avatars|receipts|intake|kyc)\/\d{4}\/\d{2}\/[0-9a-f-]{36}(\.[a-z0-9]{2,5})?$/;
 
 function assertKey(key) {
   if (typeof key !== 'string' || !KEY_RE.test(key)) {
