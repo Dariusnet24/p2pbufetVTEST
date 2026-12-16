@@ -150,7 +150,7 @@ const POLICIES = [
     slug: 'politica-uso-aceptable',
     title: 'Política de uso aceptable',
     audience: 'ALL',
-    content: `BUFETE CRIPTO — USO ACEPTABLE\n\nNo se permite: fraude, suplantación, acoso, amenazas, contenido ilegal, difusión de datos personales sin consentimiento, intentos de acceso no autorizado, envío de malware, uso de la plataforma para actividades contrarias a la ley o intentos de eludir las comisiones y controles de seguridad.\n\nEI incumplimiento puede causar suspensión inmediata, cierre de la cuenta y reporte a las autoridades competentes.`
+    content: `BUFETE CRIPTO — USO ACEPTABLE\n\nNo se permite: fraude, suplantación, acoso, amenazas, contenido ilegal, difusión de datos personales sin consentimiento, intentos de acceso no autorizado, envío de malware, uso de la plataforma para actividades contrarias a la ley o intentos de eludir las comisiones y controles de seguridad.\n\nEl incumplimiento puede causar suspensión inmediata, cierre de la cuenta y reporte a las autoridades competentes.`
   },
   {
     slug: 'politica-app',

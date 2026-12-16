@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b16" />
+  <title>Bufete Cripto · Verificación KYC</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#070b16;--panel:#0d1426;--line:rgba(148,163,184,.18);--gold:#e8c56b;--text:#eef2f7;--muted:#94a3b8;--danger:#fb7185;--ok:#4ade80}
+    *{box-sizing:border-box} body{margin:0;background:#070b16;color:var(--text);font-family:'Space Grotesk',sans-serif;min-height:100vh}
+    .wrap{max-width:640px;margin:0 auto;padding:24px 16px 60px}
+    .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    .mark{width:36px;height:36px;border-radius:11px;border:1px solid rgba(232,197,107,.5);display:grid;place-items:center;color:var(--gold);font-weight:800}
+    h1{font-size:1.5rem;letter-spacing:-.03em;margin:0 0 4px}
+    p{color:var(--muted);font-size:.84rem;line-height:1.5}
+    .card{background:linear-gradient(160deg,#111b31,#0a101f);border:1px solid var(--line);border-radius:20px;padding:18px;margin-top:14px}
+    .status{padding:11px 13px;border-radius:14px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);color:#fde68a;font-size:.82rem;margin-bottom:12px}
+    .status.ok{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.3);color:#bbf7d0}
+    .status.bad{background:rgba(251,113,133,.1);border-color:rgba(251,113,133,.3);color:#fecdd3}
+    label{display:block;font-family:'IBM Plex Mono',monospace;font-size:.63rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:12px 0 5px}
+    input,select,textarea{width:100%;background:#0a1120;border:1px solid var(--line);border-radius:11px;padding:.75rem .85rem;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:.9rem}
+    textarea{min-height:78px} input[type=file]{padding:.55rem;font-size:.72rem;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .btn{width:100%;margin-top:16px;border:none;border-radius:13px;padding:.85rem;font-family:'IBM Plex Mono',monospace;font-size:.75rem;font-weight:700;background:linear-gradient(135deg,#c9a23d,#e8c56b);color:#181205;cursor:pointer}
+    .btn.ghost{background:#101b31;color:var(--text);border:1px solid var(--line)}
+    .btn:disabled{opacity:.5}
+    .hint{font-size:.68rem;color:var(--muted);margin-top:4px;font-family:'IBM Plex Mono',monospace}
+    a{color:var(--gold)}
+    @media(max-width:520px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="mark">B</div><a href="/app.html">← Volver a la app</a></div>
+  <h1>Verificación KYC</h1>
+  <p>Sube tu documento, una selfie y un video corto para verificar tu identidad. La información es privada y solo la revisa el administrador.</p>
+  <div id="status" class="status">Cargando…</div>
+  <form id="kycForm" class="card">
+    <div class="grid">
+      <div><label>Nombre completo</label><input id="full_name" required maxlength="150" /></div>
+      <div><label>Tipo de documento</label><select id="document_type"><option value="CEDULA">Cédula</option><option value="PASAPORTE">Pasaporte</option><option value="RIF">RIF</option><option value="OTRO">Otro</option></select></div>
+      <div><label>Número de documento</label><input id="document_number" required maxlength="50" /></div>
+      <div><label>Teléfono</label><input id="phone" required maxlength="30" /></div>
+    </div>
+    <label>Dirección</label><input id="address" required maxlength="300" />
+    <div id="lawyerFields" style="display:none">
+      <div class="grid">
+        <div><label>Licencia / colegiatura</label><input id="bar_license" maxlength="80" /></div>
+        <div><label>Firma / empresa</label><input id="firm_name" maxlength="150" /></div>
+      </div>
+      <label>Especialidades</label><input id="specialties" maxlength="255" placeholder="Ej: penal, cripto, bancario" />
+      <label>Biografía profesional</label><textarea id="bio" maxlength="2000"></textarea>
+    </div>
+    <label>Documentos (identidad, licencia, comprobante de residencia)</label>
+    <input id="documents" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" required />
+    <div class="hint">Máximo 5 archivos. JPG, PNG, WEBP, GIF o PDF.</div>
+    <label>Video KYC (corto, mirando a cámara)</label>
+    <input id="video" type="file" accept="video/mp4,video/webm" required />
+    <div class="hint">MP4 o WEBM. Máximo 25 MB.</div>
+    <label>Foto de perfil (opcional)</label>
+    <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" />
+    <label>Notas (opcional)</label><textarea id="notes" maxlength="1000"></textarea>
+    <button class="btn" id="submitBtn" type="submit">Enviar verificación</button>
+    <a class="btn ghost" style="display:block;text-align:center;text-decoration:none" href="/app.html">Volver a la app</a>
+  </form>
+</div>
+<script src="/js/bufete-api.js"></script>
+<script src="/js/pwa.js"></script>
+<script>
+const API = window.BufeteAPI;
+const user = API.getUser();
+let current = null;
+function setStatus(text, cls){ const el=document.getElementById('status'); el.textContent=text; el.className='status'+(cls?' '+cls:''); }
+function setForm(disabled){ document.getElementById('submitBtn').disabled=disabled; }
+(async function init(){
+  if(!API.getToken() || !user){ location.href='/login.html'; return; }
+  if(user.role === 'admin'){ setStatus('El administrador no requiere KYC.', 'ok'); setForm(true); return; }
+  if(user.role === 'lawyer') document.getElementById('lawyerFields').style.display='block';
+  document.getElementById('full_name').value = user.full_name || '';
+  document.getElementById('phone').value = user.phone || '';
+  try {
+    const data = await API.request('/kyc/me');
+    current = data;
+    const st = data.kyc_status;
+    if(st === 'APROBADO'){ setStatus('✅ Tu verificación está aprobada. Puedes operar normalmente.', 'ok'); setForm(true); }
+    else if(st === 'PENDIENTE'){ setStatus('⏳ Tu solicitud está pendiente de revisión.', ''); setForm(false); }
+    else if(st === 'EN_REVISION'){ setStatus('🔎 Tu solicitud está en revisión.', ''); setForm(false); }
+    else if(st === 'REQUIERE_INFO'){ setStatus('⚠ El administrador requiere información adicional. Puedes reenviar.', 'bad'); setForm(false); }
+    else if(st === 'RECHAZADO'){ setStatus('❌ Tu KYC fue rechazado. Revisa la nota y reenvía.', 'bad'); setForm(false); }
+    else { setStatus('Aún no has enviado tu verificación.', ''); }
+    if(data.submission){
+      document.getElementById('full_name').value = data.submission.full_name || user.full_name || '';
+      document.getElementById('document_type').value = data.submission.document_type || 'CEDULA';
+      document.getElementById('document_number').value = data.submission.document_number || '';
+      document.getElementById('phone').value = data.submission.phone || user.phone || '';
+      document.getElementById('address').value = data.submission.address || '';
+      document.getElementById('notes').value = data.submission.notes || '';
+      const p = data.submission.professional_data || {};
+      if(user.role === 'lawyer'){
+        document.getElementById('bar_license').value = p.bar_license || '';
+        document.getElementById('firm_name').value = p.firm_name || '';
+        document.getElementById('specialties').value = p.specialties || '';
+        document.getElementById('bio').value = p.bio || '';
+      }
+    }
+  } catch(e){ setStatus('No se pudo cargar el KYC: ' + e.message, 'bad'); }
+})();
+document.getElementById('kycForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('submitBtn');
+  const docs = document.getElementById('documents').files;
+  const video = document.getElementById('video').files[0];
+  if(!docs.length){ alert('Selecciona al menos un documento'); return; }
+  if(!video){ alert('Selecciona el video KYC'); return; }
+  if(video.size > 25*1024*1024){ alert('El video supera 25 MB'); return; }
+  const fd = new FormData();
+  ['full_name','document_type','document_number','phone','address','notes'].forEach(id => fd.append(id, document.getElementById(id).value));
+  for(const f of docs) fd.append('documents', f);
+  fd.append('video', video);
+  const photo = document.getElementById('photo').files[0]; if(photo) fd.append('photo', photo);
+  if(user.role === 'lawyer'){
+    fd.append('professional_data', JSON.stringify({
+      bar_license: document.getElementById('bar_license').value,
+      firm_name: document.getElementById('firm_name').value,
+      specialties: document.getElementById('specialties').value,
+      bio: document.getElementById('bio').value
+    }));
+  }
+  btn.disabled = true; btn.textContent = '⏳ Enviando...';
+  try { await API.upload('/kyc', fd); alert('KYC enviado. El administrador lo revisará.'); location.reload(); }
+  catch(err){ alert('No se pudo enviar: ' + err.message); btn.disabled=false; btn.textContent='Enviar verificación'; }
+};
+</script>
+</body>
+</html>

@@ -16,6 +16,9 @@ router.post(
   ctrl.upload
 );
 
+// Todos los documentos accesibles para el usuario (app móvil / panel)
+router.get('/mine', auth, ctrl.listMine);
+
 // Listado por expediente (con control de acceso dentro del servicio)
 router.get('/case/:caseId', auth, ctrl.listByCase);
 

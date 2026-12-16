@@ -281,6 +281,38 @@ async function listDocumentsForCase(caseId, user) {
   return rows.map(serializeDocument);
 }
 
+async function listAccessibleDocuments(user) {
+  let where;
+  const params = [];
+  if (user.role === 'admin') {
+    where = '1=1';
+  } else if (user.role === 'lawyer') {
+    where = `(d.uploaded_by = ? OR EXISTS (
+      SELECT 1 FROM case_lawyer_access cla
+       WHERE cla.case_id = d.case_id AND cla.lawyer_id = ?
+         AND cla.is_active = 1 AND cla.revoked_at IS NULL))`;
+    params.push(user.id, user.id);
+  } else {
+    where = `(d.uploaded_by = ? OR (c.client_id = ? AND d.is_visible_to_client = 1))`;
+    params.push(user.id, user.id);
+  }
+  const [rows] = await pool.execute(
+    `SELECT d.*, u.full_name AS uploaded_by_name, c.case_code
+       FROM documents d
+       JOIN users u ON u.id = d.uploaded_by
+       LEFT JOIN cases c ON c.id = d.case_id
+      WHERE ${where}
+      ORDER BY d.created_at DESC LIMIT 500`,
+    params
+  );
+  return rows.map((d) => {
+    const out = serializeDocument(d);
+    out.uploaded_by_name = d.uploaded_by_name;
+    out.case_code = d.case_code || null;
+    return out;
+  });
+}
+
 async function deleteDocument(documentId, user) {
   const doc = await getDocumentById(documentId);
   if (!doc) throw httpError(404, 'Documento no encontrado');
@@ -351,6 +383,7 @@ module.exports = {
   serializeDocument,
   createDocument,
   listDocumentsForCase,
+  listAccessibleDocuments,
   deleteDocument,
   moveDocument,
   openDocumentStream,

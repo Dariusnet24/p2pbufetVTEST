@@ -221,6 +221,7 @@
     .alert { padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; display: none; font-family: 'IBM Plex Mono', monospace; font-size: 0.85rem; }
     .alert.show { display: block; } .alert-ok { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; } .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
   </style>
+  <link rel="manifest" href="/manifest.webmanifest" />
 </head>
 <body>
 
@@ -357,12 +358,14 @@
 </div>
 
 <script src="/js/bufete-api.js"></script>
+<script src="/js/pwa.js"></script>
 <script>
 const API_BASE = window.BufeteAPI.API_BASE;
 
 let state = {
   user: null, caseData: null, lawyers: [], updates: [],
-  documents: [], appointments: [], payments: [], caseId: null
+  documents: [], appointments: [], payments: [], caseId: null,
+  messages: [], preacceptance: null
 };
 
 function getToken() { return window.BufeteAPI.getToken(); }
@@ -744,6 +747,49 @@ function renderUploadZone() {
     </div>`;
 }
 
+function renderPreacceptBanner() {
+  const p = state.preacceptance;
+  if (!p) return '';
+  const map = {
+    PENDIENTE: '⏳ El caso fue enviado al abogado y está pendiente de pre-aceptación.',
+    ACEPTADO: '✅ El abogado aceptó el caso.',
+    RECHAZADO: '↩️ El abogado no aceptó el caso; la plataforma buscará otro especialista.',
+    EXPIRADO: '⌛ El tiempo de pre-aceptación venció; el caso vuelve a la cola.'
+  };
+  const text = map[p.status] || p.status;
+  const who = p.lawyer_name ? ` Abogado: <b>${esc(p.lawyer_name)}</b>.` : '';
+  const reason = p.reason ? `<div style="margin-top:4px;">Motivo: ${esc(p.reason)}</div>` : '';
+  return `<div class="card" style="margin-top:1rem;border-left:4px solid var(--amber);"><div style="font-weight:700;">${text}${who}</div>${reason}${p.status === 'PENDIENTE' ? `<div class="mono" style="font-size:.7rem;color:var(--text-muted);margin-top:4px;">Vence: ${esc(formatDate(p.expires_at))}</div>` : ''}</div>`;
+}
+
+function chatMessagesHtml() {
+  if (!state.messages || !state.messages.length) {
+    return '<div class="empty" style="font-size:.8rem;">Aún no hay mensajes. Mantén la conversación dentro de la plataforma.</div>';
+  }
+  return state.messages.map(m => {
+    const mine = Number(m.sender_id) === Number(state.user.id);
+    const admin = m.sender_role === 'admin';
+    return `<div style="display:flex;justify-content:${mine ? 'flex-end' : 'flex-start'};margin-bottom:6px;">
+      <div style="max-width:82%;padding:8px 10px;border-radius:12px;background:${mine ? 'rgba(0,168,120,.12)' : 'var(--surface-2)'};border:1px solid var(--border);">
+        <div class="mono" style="font-size:.58rem;color:var(--text-muted);margin-bottom:2px;">${esc(m.sender_name || '')}${admin ? ' · admin' : ''} · ${esc(formatDate(m.created_at))}</div>
+        <div style="font-size:.82rem;white-space:pre-wrap;">${esc(m.content)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderChat() {
+  return `<div class="card" id="chatCard" style="margin-top:1.5rem;">
+    <h2>💬 Chat del caso</h2>
+    <p class="mono" style="font-size:.68rem;color:var(--text-muted);margin:0 0 8px;">Canal monitoreado por seguridad. No compartas teléfonos, correos, WhatsApp ni pagos fuera de la plataforma.</p>
+    <div id="chatMessages" style="max-height:360px;overflow-y:auto;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:10px;">${chatMessagesHtml()}</div>
+    <form id="chatForm" style="display:flex;gap:.4rem;margin-top:.6rem;">
+      <textarea id="chatInput" rows="2" placeholder="Escribe un mensaje..." maxlength="4000" style="flex:1;padding:.6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-family:inherit;"></textarea>
+      <button type="submit" class="btn btn-primary" id="chatSend" style="align-self:stretch;">Enviar</button>
+    </form>
+  </div>`;
+}
+
 function renderFull() {
   const c = state.caseData; const container = document.getElementById('caseContent');
   
@@ -758,9 +804,11 @@ function renderFull() {
 
   container.innerHTML = `
     ${renderCaseHeader(c)}
+    ${renderPreacceptBanner()}
     <div class="case-grid">
       <div>
         ${descripcionCliente}
+        ${renderChat()}
         ${renderTimeline()}
         ${renderDocuments()}
         ${renderAddUpdateForm()}
@@ -826,16 +874,61 @@ function bindForms() {
       }
     });
   }
+
+  const chatForm = document.getElementById('chatForm');
+  if (chatForm) {
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const content = input.value.trim();
+      if (!content) return;
+      const btn = document.getElementById('chatSend');
+      btn.disabled = true; btn.textContent = '...';
+      try {
+        await apiFetch(`/cases/${state.caseId}/messages`, {
+          method: 'POST', body: JSON.stringify({ content })
+        });
+        input.value = '';
+        await loadMessages();
+      } catch (err) {
+        showErr(err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Enviar';
+      }
+    });
+  }
+}
+
+async function loadMessages() {
+  try {
+    const data = await apiFetch(`/cases/${state.caseId}/messages`);
+    state.messages = data.messages || [];
+    const box = document.getElementById('chatMessages');
+    if (box) {
+      box.innerHTML = chatMessagesHtml();
+      box.scrollTop = box.scrollHeight;
+    }
+  } catch (e) { /* chat opcional */ }
 }
 
 async function loadCase() {
   const container = document.getElementById('caseContent');
   try {
-    const data = await apiFetch(`/cases/${state.caseId}`);
+    const [data, chat] = await Promise.all([
+      apiFetch(`/cases/${state.caseId}`),
+      apiFetch(`/cases/${state.caseId}/messages`).catch(() => ({ messages: [] }))
+    ]);
     state.caseData = data.case; state.lawyers = data.lawyers || []; state.updates = data.updates || []; state.documents = data.documents || []; state.appointments = data.appointments || []; state.payments = data.payments || [];
+    state.preacceptance = data.preacceptance || null;
+    state.messages = chat.messages || [];
     renderFull();
+    const box = document.getElementById('chatMessages');
+    if (box) box.scrollTop = box.scrollHeight;
   } catch (err) { container.innerHTML = `<div class="card"><div style="color:var(--danger);">⚠ ${err.message}</div></div>`; }
 }
+setInterval(() => {
+  if (document.visibilityState === 'visible' && state.caseId) loadMessages();
+}, 12000);
 
 window.openDocument = (url, mime) => {
   // Compatibilidad: las URLs de ImgBB ya no se usan.

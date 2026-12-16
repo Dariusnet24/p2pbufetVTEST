@@ -27,6 +27,18 @@ CREATE TABLE IF NOT EXISTS `users` (
   `avatar_storage_key` VARCHAR(255) DEFAULT NULL,
   `payment_settings` JSON        DEFAULT NULL,
   `role`            ENUM('client','lawyer','admin') NOT NULL DEFAULT 'client',
+  `plan_code`       VARCHAR(20) NOT NULL DEFAULT 'BRONCE',
+  `kyc_status`      ENUM('NO_INICIADO','PENDIENTE','EN_REVISION','REQUIERE_INFO','APROBADO','RECHAZADO')
+                    NOT NULL DEFAULT 'NO_INICIADO',
+  `lawyer_public_id` VARCHAR(20) DEFAULT NULL,
+  `preferred_lawyer_id` BIGINT UNSIGNED DEFAULT NULL,
+  `corporate_email` VARCHAR(180) DEFAULT NULL,
+  `email_accounts`  INT UNSIGNED NOT NULL DEFAULT 0,
+  `membership_expires_at` DATETIME DEFAULT NULL,
+  `specialties`     VARCHAR(255) DEFAULT NULL,
+  `bio`             TEXT,
+  `firm_name`       VARCHAR(150) DEFAULT NULL,
+  `bar_license`     VARCHAR(80) DEFAULT NULL,
   `is_active`       TINYINT(1) NOT NULL DEFAULT 1,
   `totp_secret`     VARCHAR(64)  DEFAULT NULL,
   `totp_enabled`    TINYINT(1) NOT NULL DEFAULT 0,
@@ -41,7 +53,9 @@ CREATE TABLE IF NOT EXISTS `users` (
                     ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_users_email` (`email`),
+  UNIQUE KEY `idx_users_public_id` (`lawyer_public_id`),
   KEY `idx_users_role` (`role`),
+  KEY `idx_users_plan` (`plan_code`),
   KEY `idx_users_active` (`is_active`),
   KEY `idx_users_activation_token` (`activation_token`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -79,6 +93,9 @@ CREATE TABLE IF NOT EXISTS `cases` (
                    ) NOT NULL DEFAULT 'PENDIENTE_ASIGNACION',
   `is_classified`  TINYINT(1) NOT NULL DEFAULT 1,
   `storage_limit_mb` INT UNSIGNED NOT NULL DEFAULT 30,
+  `referral_lawyer_id` BIGINT UNSIGNED DEFAULT NULL,
+  `referral_code`  VARCHAR(20) DEFAULT NULL,
+  `source`         ENUM('DIRECTO','REFERIDO','COLA') NOT NULL DEFAULT 'DIRECTO',
   `opened_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `closed_at`      DATETIME DEFAULT NULL,
   `created_at`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -234,6 +251,13 @@ CREATE TABLE IF NOT EXISTS `lawyer_services` (
   `price_usd`         DECIMAL(12,2) NOT NULL,
   `lawyer_amount_usd` DECIMAL(12,2) NOT NULL,
   `platform_fee_usd`  DECIMAL(12,2) NOT NULL,
+  `base_price_usd`    DECIMAL(12,2) DEFAULT NULL,
+  `service_type`      VARCHAR(30) NOT NULL DEFAULT 'OTRO',
+  `min_markup_pct`    DECIMAL(6,2) DEFAULT NULL,
+  `max_markup_pct`    DECIMAL(6,2) DEFAULT NULL,
+  `markup_pct`        DECIMAL(6,2) DEFAULT NULL,
+  `approval_status`   ENUM('PENDIENTE','APROBADO','RECHAZADO','INACTIVO') NOT NULL DEFAULT 'APROBADO',
+  `admin_note`        VARCHAR(500) DEFAULT NULL,
   `is_active`         TINYINT(1) NOT NULL DEFAULT 1,
   `created_at`        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -265,6 +289,7 @@ CREATE TABLE IF NOT EXISTS `payment_orders` (
   `service_name`      VARCHAR(150) DEFAULT NULL,
   `lawyer_amount_usd` DECIMAL(12,2) DEFAULT NULL,
   `platform_fee_usd`  DECIMAL(12,2) DEFAULT NULL,
+  `payment_route`     ENUM('PLATFORM','LAWYER') NOT NULL DEFAULT 'LAWYER',
   `payment_instructions` JSON NULL,
   `reference`         VARCHAR(120) DEFAULT NULL,
   `binance_pay_id`    VARCHAR(60)  DEFAULT NULL,
@@ -378,6 +403,197 @@ CREATE TABLE IF NOT EXISTS `audit_log` (
   PRIMARY KEY (`id`),
   KEY `idx_audit_user`   (`user_id`),
   KEY `idx_audit_date`   (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------
+-- 10. PLANS / MEMBERSHIPS
+-- ----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `plans` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `code` VARCHAR(30) NOT NULL,
+  `name` VARCHAR(80) NOT NULL,
+  `monthly_price` DECIMAL(12,2) NOT NULL,
+  `quarterly_price` DECIMAL(12,2) NOT NULL,
+  `annual_price` DECIMAL(12,2) NOT NULL,
+  `max_markup_pct` DECIMAL(6,2) NOT NULL DEFAULT 0,
+  `email_accounts` INT UNSIGNED NOT NULL DEFAULT 0,
+  `storage_limit_mb` INT UNSIGNED NOT NULL DEFAULT 30,
+  `features` JSON DEFAULT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_plans_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `memberships` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `plan_code` VARCHAR(30) NOT NULL,
+  `cycle` ENUM('MONTHLY','QUARTERLY','ANNUAL') NOT NULL DEFAULT 'MONTHLY',
+  `amount_usd` DECIMAL(12,2) NOT NULL,
+  `status` ENUM('PENDIENTE','PAGADA','VENCIDA','CANCELADA') NOT NULL DEFAULT 'PENDIENTE',
+  `starts_at` DATETIME DEFAULT NULL,
+  `expires_at` DATETIME DEFAULT NULL,
+  `paid_at` DATETIME DEFAULT NULL,
+  `reference` VARCHAR(120) DEFAULT NULL,
+  `created_by` BIGINT UNSIGNED DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_memberships_user` (`user_id`),
+  KEY `idx_memberships_status` (`status`),
+  CONSTRAINT `fk_memberships_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------
+-- 11. KYC
+-- ----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `kyc_submissions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `role` ENUM('client','lawyer','admin') NOT NULL,
+  `status` ENUM('NO_INICIADO','PENDIENTE','EN_REVISION','REQUIERE_INFO','APROBADO','RECHAZADO') NOT NULL DEFAULT 'PENDIENTE',
+  `full_name` VARCHAR(150) DEFAULT NULL,
+  `document_type` VARCHAR(30) DEFAULT NULL,
+  `document_number` VARCHAR(50) DEFAULT NULL,
+  `phone` VARCHAR(30) DEFAULT NULL,
+  `address` VARCHAR(300) DEFAULT NULL,
+  `professional_data` JSON DEFAULT NULL,
+  `document_keys` JSON DEFAULT NULL,
+  `video_key` VARCHAR(255) DEFAULT NULL,
+  `photo_key` VARCHAR(255) DEFAULT NULL,
+  `notes` TEXT,
+  `review_note` TEXT,
+  `submitted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `reviewed_at` DATETIME DEFAULT NULL,
+  `reviewer_id` BIGINT UNSIGNED DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_kyc_user` (`user_id`),
+  KEY `idx_kyc_status` (`status`),
+  KEY `idx_kyc_role` (`role`),
+  CONSTRAINT `fk_kyc_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_kyc_reviewer` FOREIGN KEY (`reviewer_id`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------
+-- 12. POLICIES
+-- ----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `policies` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `slug` VARCHAR(80) NOT NULL,
+  `title` VARCHAR(200) NOT NULL,
+  `audience` ENUM('ALL','CLIENT','LAWYER') NOT NULL DEFAULT 'ALL',
+  `content` MEDIUMTEXT NOT NULL,
+  `version` VARCHAR(20) NOT NULL DEFAULT '1',
+  `is_published` TINYINT(1) NOT NULL DEFAULT 1,
+  `updated_by` BIGINT UNSIGNED DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_policies_slug` (`slug`),
+  CONSTRAINT `fk_policies_user` FOREIGN KEY (`updated_by`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `policy_acceptances` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `policy_id` BIGINT UNSIGNED NOT NULL,
+  `version` VARCHAR(20) NOT NULL,
+  `ip_address` VARCHAR(45) DEFAULT NULL,
+  `accepted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_policy_acceptance` (`user_id`, `policy_id`, `version`),
+  CONSTRAINT `fk_pa_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_pa_policy` FOREIGN KEY (`policy_id`) REFERENCES `policies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------
+-- 13. PRE-ACEPTACIONES / CHAT / ALERTAS / PAGOS A ABOGADOS / NOTIFICACIONES
+-- ----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `case_preacceptances` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `case_id` BIGINT UNSIGNED NOT NULL,
+  `lawyer_id` BIGINT UNSIGNED NOT NULL,
+  `status` ENUM('PENDIENTE','ACEPTADO','RECHAZADO','EXPIRADO') NOT NULL DEFAULT 'PENDIENTE',
+  `summary` JSON DEFAULT NULL,
+  `expires_at` DATETIME NOT NULL,
+  `responded_at` DATETIME DEFAULT NULL,
+  `reason` VARCHAR(600) DEFAULT NULL,
+  `created_by` BIGINT UNSIGNED DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_preaccept_case` (`case_id`),
+  KEY `idx_preaccept_lawyer` (`lawyer_id`, `status`),
+  CONSTRAINT `fk_preaccept_case` FOREIGN KEY (`case_id`) REFERENCES `cases`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_preaccept_lawyer` FOREIGN KEY (`lawyer_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `case_messages` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `case_id` BIGINT UNSIGNED NOT NULL,
+  `sender_id` BIGINT UNSIGNED NOT NULL,
+  `content` TEXT NOT NULL,
+  `flagged` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_messages_case` (`case_id`, `created_at`),
+  CONSTRAINT `fk_messages_case` FOREIGN KEY (`case_id`) REFERENCES `cases`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_messages_sender` FOREIGN KEY (`sender_id`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `chat_alerts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `case_id` BIGINT UNSIGNED NOT NULL,
+  `message_id` BIGINT UNSIGNED NOT NULL,
+  `sender_id` BIGINT UNSIGNED NOT NULL,
+  `reason` VARCHAR(255) NOT NULL,
+  `matched_text` VARCHAR(500) DEFAULT NULL,
+  `status` ENUM('NUEVO','REVISADO') NOT NULL DEFAULT 'NUEVO',
+  `reviewed_by` BIGINT UNSIGNED DEFAULT NULL,
+  `reviewed_at` DATETIME DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_alerts_status` (`status`),
+  KEY `idx_alerts_case` (`case_id`),
+  CONSTRAINT `fk_alert_case` FOREIGN KEY (`case_id`) REFERENCES `cases`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_alert_message` FOREIGN KEY (`message_id`) REFERENCES `case_messages`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `lawyer_payouts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_id` BIGINT UNSIGNED NOT NULL,
+  `lawyer_id` BIGINT UNSIGNED NOT NULL,
+  `case_id` BIGINT UNSIGNED DEFAULT NULL,
+  `amount_usd` DECIMAL(12,2) NOT NULL,
+  `status` ENUM('PENDIENTE','PAGADA','ANULADA') NOT NULL DEFAULT 'PENDIENTE',
+  `paid_at` DATETIME DEFAULT NULL,
+  `reference` VARCHAR(120) DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_payout_order` (`order_id`),
+  KEY `idx_payout_lawyer` (`lawyer_id`, `status`),
+  CONSTRAINT `fk_payout_order` FOREIGN KEY (`order_id`) REFERENCES `payment_orders`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_payout_lawyer` FOREIGN KEY (`lawyer_id`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `notifications` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `type` VARCHAR(50) NOT NULL,
+  `title` VARCHAR(200) NOT NULL,
+  `body` VARCHAR(1000) DEFAULT NULL,
+  `link` VARCHAR(300) DEFAULT NULL,
+  `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_notifications_user` (`user_id`, `is_read`),
+  CONSTRAINT `fk_notifications_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#070b16" />
+  <title>Bufete Cripto · Políticas</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#070b16;--panel:#0d1426;--line:rgba(148,163,184,.18);--gold:#e8c56b;--text:#eef2f7;--muted:#94a3b8}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 450px at 50% -150px,#17243f,#070b16 65%);color:var(--text);font-family:'Space Grotesk',sans-serif;min-height:100vh}
+    .wrap{max-width:1000px;margin:0 auto;padding:28px 18px 60px}
+    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+    .mark{width:36px;height:36px;border-radius:11px;border:1px solid rgba(232,197,107,.5);display:grid;place-items:center;color:var(--gold);font-weight:800}
+    h1{font-size:1.7rem;margin:0 0 4px;letter-spacing:-.03em} .sub{color:var(--muted);font-size:.86rem;margin-bottom:18px}
+    .layout{display:grid;grid-template-columns:280px 1fr;gap:16px}
+    .list{display:flex;flex-direction:column;gap:6px}
+    .list button{text-align:left;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:.75rem .85rem;font-size:.82rem;cursor:pointer}
+    .list button.active{border-color:rgba(232,197,107,.6);background:rgba(232,197,107,.08)}
+    .doc{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;min-height:420px}
+    .doc h2{margin:0 0 8px;font-size:1.25rem}
+    .doc .meta{font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--gold);margin-bottom:14px}
+    .content{white-space:pre-wrap;line-height:1.65;font-size:.9rem;color:#dbe4f0}
+    .btn{display:inline-block;margin-top:16px;padding:.7rem 1rem;border-radius:11px;border:none;background:linear-gradient(135deg,#c9a23d,#e8c56b);color:#181205;font-family:'IBM Plex Mono',monospace;font-size:.7rem;font-weight:700;cursor:pointer;text-decoration:none}
+    a{color:var(--gold)}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.list{flex-direction:row;overflow-x:auto;padding-bottom:4px}.list button{white-space:nowrap}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div style="display:flex;align-items:center;gap:10px"><div class="mark">B</div><strong>BUFETE CRIPTO</strong></div><a href="/app.html">← App</a></div>
+  <h1>Políticas y términos</h1>
+  <p class="sub">Última versión publicada por el administrador. Al usar la plataforma aceptas estos documentos.</p>
+  <div class="layout">
+    <div class="list" id="list"></div>
+    <div class="doc" id="doc"><div class="content">Cargando…</div></div>
+  </div>
+</div>
+<script src="/js/bufete-api.js"></script>
+<script src="/js/pwa.js"></script>
+<script>
+const API = window.BufeteAPI; let policies = [], current = 0;
+function esc(v){ return API.esc(v); }
+async function load(){
+  try{ const d=await API.request('/platform/policies',{skipAuthRedirect:true}); policies=d.policies||[]; renderList(); renderDoc(0); }
+  catch(e){ document.getElementById('doc').innerHTML='<div class="content">⚠ '+esc(e.message)+'</div>'; }
+}
+function renderList(){
+  document.getElementById('list').innerHTML = policies.map((p,i)=>`<button class="${i===current?'active':''}" onclick="selectPolicy(${i})">${esc(p.title)}</button>`).join('');
+}
+function selectPolicy(i){ current=i; renderList(); renderDoc(i); }
+window.selectPolicy=selectPolicy;
+function renderDoc(i){
+  const p=policies[i]; if(!p){document.getElementById('doc').innerHTML='<div class="content">No hay políticas publicadas.</div>';return;}
+  const logged = !!API.getToken();
+  document.getElementById('doc').innerHTML = `<h2>${esc(p.title)}</h2><div class="meta">Versión ${esc(p.version)} · ${esc(p.audience||'ALL')} · ${esc(p.updated_at?new Date(p.updated_at).toLocaleDateString('es-VE'):'')}</div><div class="content">${esc(p.content)}</div>${logged?`<button class="btn" onclick="accept(${Number(p.id)})">✅ Aceptar esta política</button>`:''}`;
+}
+window.accept = async (id) => { try{ await API.request('/platform/policies/'+id+'/accept',{method:'POST'}); alert('Política aceptada'); }catch(e){ alert(e.message); } };
+load();
+</script>
+</body>
+</html>

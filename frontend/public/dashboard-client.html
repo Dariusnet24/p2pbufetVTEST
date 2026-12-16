@@ -174,6 +174,7 @@
     .user-dropdown__item.danger { color: var(--danger); }
     .user-dropdown__divider { height: 1px; background: var(--border); margin: 0.25rem 0; }
   </style>
+  <link rel="manifest" href="/manifest.webmanifest" />
 </head>
 <body>
 
@@ -216,6 +217,7 @@
   <button class="btn-new-case" id="newCaseBtn">
     ➕ Abrir nuevo caso
   </button>
+  <button class="btn btn-ghost" id="prefLawyerBtn" style="margin-left:.5rem;font-size:.68rem;">⚖️ Abogado preferido</button>
 
   <section id="clientFinance"></section>
 
@@ -252,6 +254,10 @@
         <option value="OTRO">Otro</option>
       </select>
       <textarea id="ncDescription" rows="4" placeholder="Describe tu situación..." required></textarea>
+      <input type="text" id="ncReferral" placeholder="ID de abogado (opcional, ej: ABG-XXXXXXXX)" maxlength="40" />
+      <p class="mono" style="font-size:0.68rem;color:var(--text-muted);margin:0.3rem 0 0.8rem;">
+        Si ya tienes un abogado, coloca su ID. Él revisará el resumen y deberá aceptar antes de ver tus datos.
+      </p>
       <button type="submit" class="btn btn-primary" style="width:100%;">Abrir caso</button>
       <button type="button" class="btn btn-ghost" style="width:100%;margin-top:0.5rem;"
         onclick="document.getElementById('newCaseModal').classList.remove('show')">
@@ -289,6 +295,7 @@
 </div>
 
 <script src="/js/bufete-api.js"></script>
+<script src="/js/pwa.js"></script>
 <script>
 const API_BASE = window.BufeteAPI.API_BASE;
 
@@ -494,19 +501,29 @@ async function loadAll() {
 document.getElementById('newCaseBtn').onclick = () => {
   document.getElementById('newCaseModal').classList.add('show');
 };
+document.getElementById('prefLawyerBtn').onclick = async () => {
+  const code = prompt('ID único de tu abogado (ej: ABG-XXXXXXXX). Deja vacío para quitarlo:');
+  if (code === null) return;
+  try {
+    await apiFetch('/platform/me/preferred-lawyer', {
+      method: 'PUT', body: JSON.stringify(code.trim() ? { public_id: code.trim().toUpperCase() } : { public_id: null })
+    });
+    alert(code.trim() ? 'Abogado preferido guardado. Los próximos casos se enviarán a él.' : 'Abogado preferido eliminado.');
+  } catch (e) { alert(e.message); }
+};
 
 document.getElementById('newCaseForm').onsubmit = async (e) => {
   e.preventDefault();
   try {
-    const data = await apiFetch('/cases', {
-      method: 'POST',
-      body: JSON.stringify({
-        title: document.getElementById('ncTitle').value,
-        case_type: document.getElementById('ncType').value,
-        description: document.getElementById('ncDescription').value,
-        priority: 'medium'
-      })
-    });
+    const payload = {
+      title: document.getElementById('ncTitle').value,
+      case_type: document.getElementById('ncType').value,
+      description: document.getElementById('ncDescription').value,
+      priority: 'medium'
+    };
+    const ref = document.getElementById('ncReferral').value.trim();
+    if (ref) payload.referral_code = ref;
+    const data = await apiFetch('/cases', { method: 'POST', body: JSON.stringify(payload) });
     document.getElementById('newCaseModal').classList.remove('show');
     document.getElementById('newCaseForm').reset();
     alert(`✅ Caso ${data.case.case_code} creado.`);

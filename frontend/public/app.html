@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b16" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <title>Bufete Cripto · App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:#070b16; --panel:#0d1426; --panel2:#121c33; --line:rgba(148,163,184,.16);
+      --gold:#e8c56b; --gold2:#c9a23d; --cyan:#5eead4; --text:#eef2f7; --muted:#94a3b8;
+      --danger:#fb7185; --ok:#4ade80; --warn:#fbbf24;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif}
+    body{padding-bottom:calc(78px + env(safe-area-inset-bottom));overflow-x:hidden}
+    .mono{font-family:'IBM Plex Mono',monospace}
+    .app{max-width:520px;margin:0 auto;min-height:100vh;background:radial-gradient(1200px 500px at 50% -180px,#17243f 0%,#070b16 62%);position:relative}
+    header{position:sticky;top:0;z-index:30;padding:calc(14px + env(safe-area-inset-top)) 18px 12px;background:rgba(7,11,22,.78);backdrop-filter:blur(18px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em}
+    .mark{width:34px;height:34px;border-radius:11px;border:1px solid rgba(232,197,107,.5);display:grid;place-items:center;color:var(--gold);font-weight:800;background:linear-gradient(145deg,#12203a,#0a1020)}
+    .brand small{display:block;font-family:'IBM Plex Mono',monospace;font-size:.55rem;color:var(--muted);font-weight:500;letter-spacing:.14em}
+    .head-actions{display:flex;align-items:center;gap:8px}
+    .icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--text);display:grid;place-items:center;font-size:1rem;position:relative}
+    .badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:.6rem;display:grid;place-items:center;font-family:'IBM Plex Mono',monospace;padding:0 4px}
+    main{padding:18px 16px 24px}
+    .hello{font-size:1.55rem;font-weight:800;letter-spacing:-.04em;margin:2px 0 4px}
+    .sub{color:var(--muted);font-size:.82rem;margin-bottom:15px}
+    .pill{display:inline-flex;align-items:center;gap:5px;padding:.28rem .6rem;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--gold)}
+    .pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--danger)}
+    .stack{display:flex;flex-direction:column;gap:12px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .card{background:linear-gradient(160deg,rgba(19,29,52,.95),rgba(11,17,31,.95));border:1px solid var(--line);border-radius:20px;padding:15px;box-shadow:0 14px 38px rgba(0,0,0,.22)}
+    .card h3{margin:0 0 6px;font-size:1rem}
+    .card p{margin:0;color:var(--muted);font-size:.78rem;line-height:1.45}
+    .balance{position:relative;overflow:hidden;border-radius:20px;padding:16px;color:#e8eef7;background:linear-gradient(135deg,#101b31,#1b2b4a);border:1px solid rgba(148,163,184,.18);min-height:108px}
+    .balance::after{content:'';position:absolute;width:130px;height:130px;border-radius:50%;background:rgba(94,234,212,.13);right:-48px;top:-58px}
+    .balance .lbl{font-family:'IBM Plex Mono',monospace;font-size:.58rem;text-transform:uppercase;letter-spacing:.1em;color:#94a3b8}
+    .balance .val{font-size:1.5rem;font-weight:800;letter-spacing:-.04em;margin-top:4px}
+    .balance .note{font-size:.65rem;color:#94a3b8;margin-top:2px}
+    .balance.green{background:linear-gradient(135deg,#052e16,#14532d)}
+    .balance.red{background:linear-gradient(135deg,#450a0a,#7f1d1d)}
+    .balance.gold{background:linear-gradient(135deg,#3a2b10,#6b4d14)}
+    .section-title{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 9px}
+    .section-title h2{font-size:1rem;margin:0;letter-spacing:-.02em}
+    .section-title a,.link{color:var(--gold);font-size:.72rem;text-decoration:none;font-family:'IBM Plex Mono',monospace}
+    .btn{width:100%;border:none;border-radius:13px;padding:.78rem .9rem;font-family:'IBM Plex Mono',monospace;font-size:.72rem;font-weight:700;letter-spacing:.03em;cursor:pointer;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#181205}
+    .btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line)}
+    .btn.danger{background:rgba(251,113,133,.12);color:var(--danger);border:1px solid rgba(251,113,133,.35)}
+    .btn.ok{background:rgba(74,222,128,.12);color:var(--ok);border:1px solid rgba(74,222,128,.35)}
+    .btn:disabled{opacity:.45}
+    .row{display:flex;gap:8px;align-items:center}
+    .row .btn{flex:1}
+    .case-item,.doc-item,.order-item{display:flex;gap:11px;align-items:flex-start;padding:12px;border-radius:16px;background:rgba(13,20,38,.78);border:1px solid var(--line);text-decoration:none;color:inherit;margin-bottom:9px}
+    .case-item strong,.doc-item strong,.order-item strong{font-size:.88rem;display:block;margin-bottom:2px}
+    .meta{font-family:'IBM Plex Mono',monospace;font-size:.61rem;color:var(--muted);line-height:1.55}
+    .status{font-family:'IBM Plex Mono',monospace;font-size:.58rem;padding:.18rem .42rem;border-radius:999px;background:rgba(94,234,212,.12);color:var(--cyan);white-space:nowrap}
+    .empty{border:1px dashed var(--line);border-radius:16px;padding:24px 14px;text-align:center;color:var(--muted);font-size:.8rem}
+    .countdown{font-family:'IBM Plex Mono',monospace;font-size:.68rem;color:var(--warn);font-weight:700}
+    .nav{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(7,11,22,.9);backdrop-filter:blur(20px);border-top:1px solid var(--line)}
+    .nav-inner{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+    .nav button{background:transparent;border:none;color:#64748b;font-family:'IBM Plex Mono',monospace;font-size:.55rem;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 2px;border-radius:12px}
+    .nav button span.ico{font-size:1.12rem;line-height:1}
+    .nav button.active{color:var(--gold);background:rgba(232,197,107,.08)}
+    .sheet{position:fixed;inset:0;z-index:80;background:rgba(2,6,23,.72);display:none;align-items:flex-end;justify-content:center;padding:0}
+    .sheet.show{display:flex}
+    .sheet-card{width:100%;max-width:520px;max-height:90vh;overflow:auto;background:#0d1426;border:1px solid var(--line);border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+    .sheet-card h2{margin:0 0 10px;font-size:1.15rem}
+    label.f{display:block;font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 5px}
+    input.f,select.f,textarea.f{width:100%;background:#0a1120;border:1px solid var(--line);border-radius:11px;padding:.72rem .8rem;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:.88rem}
+    textarea.f{min-height:90px;resize:vertical}
+    .close-x{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--text);float:right}
+    .banner{padding:11px 12px;border-radius:14px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);color:#fde68a;font-size:.76rem;line-height:1.4;margin-bottom:11px}
+    .toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:120;padding:.7rem 1rem;border-radius:999px;background:#111c33;border:1px solid var(--line);color:var(--text);font-size:.76rem;display:none;max-width:90vw}
+    .toast.show{display:block}
+    a{color:inherit}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="mark">B</div>
+      <div>BUFETE CRIPTO<small>// MOBILE</small></div>
+    </div>
+    <div class="head-actions">
+      <button class="icon-btn" id="notifBtn" aria-label="Notificaciones">🔔<span class="badge" id="notifCount" style="display:none">0</span></button>
+    </div>
+  </header>
+  <main id="view"><div class="empty">Cargando…</div></main>
+  <nav class="nav"><div class="nav-inner" id="nav"></div></nav>
+</div>
+<div class="sheet" id="sheet"><div class="sheet-card" id="sheetCard"></div></div>
+<div class="toast" id="toast"></div>
+<script src="/js/bufete-api.js"></script>
+<script src="/js/pwa.js"></script>
+<script>
+const API = window.BufeteAPI;
+const S = { user: null, me: null, finance: null, cases: [], docs: [], preaccepts: [], orders: [], tab: 'home', notifOpen: false };
+const TYPE_LABELS = {
+  CITACION_CICPC:'Citación CICPC', CITACION_FISCALIA:'Citación Fiscalía', BLOQUEO_BANCARIO:'Bloqueo bancario',
+  P2P_OTC_DISPUTA:'Disputa P2P/OTC', BLINDAJE_CONTRACTUAL:'Blindaje contractual', ASESORIA_EXPRESS:'Asesoría express',
+  DESBLOQUEO_BANCARIO:'Desbloqueo bancario', ACADEMIA:'Academia', ESCRITO_JUDICIAL:'Escrito judicial', OTRO:'Otro'
+};
+const STATUS = {
+  PENDIENTE_ASIGNACION:['Pendiente','warn'], EN_REVISION:['En revisión','warn'], ASIGNADO:['Asignado','ok'],
+  EN_PROGRESO:['En progreso','ok'], ESPERANDO_CLIENTE:['Esperando cliente','warn'], CONCLUIDO:['Concluido','ok'], ARCHIVADO:['Archivado','']
+};
+function api(path, opts){ return API.request(path, opts || {}); }
+function esc(v){ return API.esc(v); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3200); }
+function usd(n){ return '$' + Number(n||0).toFixed(2); }
+function dt(v){ if(!v) return '—'; try { return new Date(v).toLocaleDateString('es-VE',{day:'2-digit',month:'short',year:'numeric'}); } catch { return v; } }
+function go(tab){ S.tab=tab; if(location.hash !== '#'+tab) history.replaceState(null,'','#'+tab); render(); window.scrollTo({top:0,behavior:'smooth'}); }
+function openSheet(html){ document.getElementById('sheetCard').innerHTML=html; document.getElementById('sheet').classList.add('show'); }
+function closeSheet(){ document.getElementById('sheet').classList.remove('show'); }
+window.closeSheet = closeSheet;
+
+const NAV = [
+  { id:'home', icon:'⌂', label:'Inicio' },
+  { id:'cases', icon:'▣', label:'Casos' },
+  { id:'docs', icon:'▤', label:'Docs' },
+  { id:'pay', icon:'◈', label:'Pagos' },
+  { id:'profile', icon:'◉', label:'Perfil' }
+];
+
+async function loadAll(){
+  const requests = [api('/platform/me'), api('/finance/summary'), api('/cases'), api('/documents/mine')];
+  if (S.user.role === 'client') requests.push(api('/payments/mine').catch(()=>({orders:[]})));
+  if (S.user.role === 'lawyer') requests.push(api('/lawyer/preacceptances').catch(()=>({preacceptances:[]})));
+  const results = await Promise.allSettled(requests);
+  S.me = results[0].status === 'fulfilled' ? results[0].value : null;
+  S.finance = results[1].status === 'fulfilled' ? results[1].value : null;
+  S.cases = results[2].status === 'fulfilled' ? (results[2].value.cases || []) : [];
+  S.docs = results[3].status === 'fulfilled' ? (results[3].value.documents || []) : [];
+  if (S.user.role === 'client') S.orders = results[4].status === 'fulfilled' ? (results[4].value.orders || []) : [];
+  if (S.user.role === 'lawyer') S.preaccepts = results[4].status === 'fulfilled' ? (results[4].value.preacceptances || []) : [];
+  const unread = S.me ? Number(S.me.unread_notifications || 0) : 0;
+  const badge = document.getElementById('notifCount');
+  badge.style.display = unread ? 'grid' : 'none'; badge.textContent = unread;
+  render();
+}
+
+function renderNav(){
+  document.getElementById('nav').innerHTML = NAV.map(n => `<button class="${S.tab===n.id?'active':''}" onclick="go('${n.id}')"><span class="ico">${n.icon}</span>${n.label}</button>`).join('');
+}
+window.go = go;
+
+function kycBanner(){
+  if (!S.me || S.me.kyc.kyc_status === 'APROBADO') return '';
+  const st = S.me.kyc.kyc_status;
+  return `<div class="banner">⚠ Verificación KYC: <b>${esc(st)}</b>. <a class="link" href="/verificacion.html">Completar ahora →</a></div>`;
+}
+
+function statusPill(st){
+  const [label, cls] = STATUS[st] || [st,''];
+  return `<span class="pill ${cls}">${esc(label)}</span>`;
+}
+
+function balanceCards(){
+  const f = S.finance || {};
+  if (S.user.role === 'client') {
+    return `<div class="grid2">
+      <div class="balance red"><div class="lbl">Saldo pendiente</div><div class="val">${usd(f.pending_usd)}</div><div class="note">Por pagar / por verificar</div></div>
+      <div class="balance green"><div class="lbl">Pagado</div><div class="val">${usd(f.paid_usd)}</div><div class="note">Pagos aprobados</div></div>
+    </div>`;
+  }
+  if (S.user.role === 'lawyer') {
+    return `<div class="grid2">
+      <div class="balance gold"><div class="lbl">Por recibir</div><div class="val">${usd((f.pending_receive||0)+(f.payout_pending||0))}</div><div class="note">Directo + plataforma Bronce</div></div>
+      <div class="balance green"><div class="lbl">Recibido</div><div class="val">${usd(f.received)}</div><div class="note">Pagos aprobados</div></div>
+      <div class="balance red"><div class="lbl">Debes a la página</div><div class="val">${usd(f.commission_owed)}</div><div class="note">Comisión verificada</div></div>
+      <div class="balance"><div class="lbl">Membresía</div><div class="val" style="font-size:1.05rem">${esc(S.me?.membership?.plan_name || 'Bronce')}</div><div class="note">${S.me?.membership?.active ? 'Activa' : 'Sin pago activo'}</div></div>
+    </div>`;
+  }
+  const t = f.totals || {};
+  return `<div class="grid2">
+    <div class="balance red"><div class="lbl">Clientes por cobrar</div><div class="val">${usd(t.clients_pending)}</div></div>
+    <div class="balance gold"><div class="lbl">Por pagar a abogados</div><div class="val">${usd(t.platform_payable)}</div><div class="note">Bronce</div></div>
+    <div class="balance"><div class="lbl">Comisiones por cobrar</div><div class="val">${usd(t.platform_owed)}</div></div>
+    <div class="balance green"><div class="lbl">Cobrado</div><div class="val">${usd(t.platform_paid)}</div></div>
+  </div>`;
+}
+
+function preacceptCard(p){
+  const s = p.summary || {};
+  const minutes = Math.max(0, Math.floor((new Date(p.expires_at).getTime()-Date.now())/60000));
+  const time = minutes > 60 ? Math.floor(minutes/60)+'h '+(minutes%60)+'m' : minutes+'m';
+  const pending = p.status === 'PENDIENTE';
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between"><span class="pill">${esc(p.case_code)}</span>${pending?`<span class="countdown" data-exp="${esc(p.expires_at)}">⏳ ${time}</span>`:`<span class="pill">${esc(p.status)}</span>`}</div>
+    <h3 style="margin-top:9px">${esc(s.title || s.case_type || 'Caso')}</h3>
+    <p>${esc(s.description || 'Sin descripción')}</p>
+    <div class="meta" style="margin-top:8px">${esc(TYPE_LABELS[s.case_type]||s.case_type||'')} · ${esc(s.priority||'')} · Docs: ${Number(s.documents_count||0)}</div>
+    ${pending?`<div class="row" style="margin-top:11px"><button class="btn ok" onclick="acceptPre(${Number(p.id)})">Aceptar</button><button class="btn danger" onclick="rejectPre(${Number(p.id)})">Rechazar</button></div>`:''}
+  </div>`;
+}
+
+function homeView(){
+  const name = (S.user.full_name || S.user.email || '').split(' ')[0];
+  const p = window.location.hash.replace('#','');
+  let extra = '';
+  if (S.user.role === 'lawyer') {
+    const pending = (S.preaccepts||[]).filter(x=>x.status==='PENDIENTE');
+    extra += `<div class="section-title"><h2>📥 Pre-aceptaciones</h2><a class="link" onclick="openServiceSheet()">+ Servicio</a></div>`;
+    extra += pending.length ? pending.map(preacceptCard).join('') : `<div class="empty">No tienes solicitudes pendientes.<br>Si necesitas un servicio nuevo, pídelo al administrador.</div>`;
+    extra += `<div class="section-title"><h2>📋 Mi tabulador</h2><span class="meta">${(S.finance?.services_count||0)} servicios activos</span></div>`;
+    extra += `<div class="card"><p>Los servicios deben ser aprobados por el administrador antes de mostrarse al cliente.</p><button class="btn ghost" style="margin-top:10px" onclick="openServiceSheet()">➕ Enviar servicio</button></div>`;
+  }
+  if (S.user.role === 'client') {
+    const pref = S.me?.preferred_lawyer;
+    extra += `<div class="section-title"><h2>📁 Casos recientes</h2><a class="link" onclick="go('cases')">Ver todos</a></div>`;
+    extra += S.cases.slice(0,3).map(caseItem).join('') || `<div class="empty">Aún no tienes casos.</div>`;
+    extra += `<div class="section-title"><h2>⚡ Acciones</h2></div>`;
+    extra += `<div class="card"><p>${pref ? `Tu abogado preferido: <b>${esc(pref.full_name||'')}</b> (${esc(pref.lawyer_public_id||'')}). Los próximos casos se enviarán directamente a él.` : 'Puedes ingresar el ID de tu abogado al abrir un caso para que lo revise primero.'}</p><button class="btn" style="margin-top:11px" onclick="openCaseSheet()">➕ Abrir nuevo caso</button></div>`;
+  }
+  if (S.user.role === 'admin') {
+    extra += `<div class="section-title"><h2>⚡ Administración</h2></div>`;
+    extra += `<div class="card"><p>Consulta la cola de casos, KYC, planes, políticas y tabuladores en el panel completo.</p><a class="btn ghost" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="/dashboard-admin.html">Abrir panel admin</a></div>`;
+  }
+  if (S.me?.pending_policies?.length) {
+    extra += `<div class="banner" style="margin-top:12px">Tienes ${S.me.pending_policies.length} política(s) pendiente(s) de aceptar. <a class="link" href="/politicas.html">Revisar →</a></div>`;
+  }
+  return `<div class="hello">Hola, ${esc(name||'bienvenido')}</div>
+    <div class="sub">${esc(S.user.role === 'lawyer' ? 'Panel profesional móvil' : S.user.role === 'client' ? 'Tu espacio legal seguro' : 'Administración')}</div>
+    ${kycBanner()}
+    ${balanceCards()}
+    ${extra}`;
+}
+
+function caseItem(c){
+  const [label, cls] = STATUS[c.status] || [c.status,''];
+  return `<a class="case-item" href="/case-detail.html?id=${Number(c.id)}">
+    <div style="flex:1;min-width:0"><span class="meta" style="color:var(--gold)">${esc(c.case_code)}</span><strong>${esc(c.title)}</strong>
+    <div class="meta">${esc(TYPE_LABELS[c.case_type]||c.case_type)} · ${esc(c.updated_at?dt(c.updated_at):'')}</div></div>
+    <span class="status">${esc(label)}</span>
+  </a>`;
+}
+
+function casesView(){
+  return `<div class="section-title"><h2>Mis casos</h2><a class="link" href="/dashboard-${S.user.role}.html">Panel completo</a></div>` +
+    (S.cases.length ? S.cases.map(caseItem).join('') : `<div class="empty">No hay casos disponibles.</div>`);
+}
+
+function docsView(){
+  if (!S.docs.length) return `<div class="section-title"><h2>Documentos</h2></div><div class="empty">No tienes documentos visibles.</div>`;
+  return `<div class="section-title"><h2>Documentos seguros</h2><span class="meta">${S.docs.length} archivos</span></div>` +
+    S.docs.map(d => `<button class="doc-item" style="width:100%;text-align:left" onclick="API.openDocumentById(${Number(d.id)})">
+      <div style="font-size:1.3rem">${String(d.mime_type||'').includes('pdf')?'📄':'🖼️'}</div>
+      <div style="flex:1;min-width:0"><strong>${esc(d.original_name)}</strong><div class="meta">${esc(d.case_code || 'Sin caso')} · ${esc(d.doc_type||'')} · ${Math.round(Number(d.file_size_bytes||0)/1024)} KB</div></div>
+    </button>`).join('');
+}
+window.API = API;
+
+function payView(){
+  const f = S.finance || {};
+  let list = '';
+  if (S.user.role === 'client') {
+    list = `<div class="section-title"><h2>Mis pagos</h2></div>` + (S.orders.length ? S.orders.map(o=>`<div class="order-item"><div style="flex:1"><strong>${esc(o.concept)}</strong><div class="meta">${esc(o.method)} · ${esc(o.status)}</div></div><div class="mono" style="font-weight:700">${usd(o.amount_usd)}</div></div>`).join('') : `<div class="empty">Sin pagos registrados.</div>`);
+  } else if (S.user.role === 'lawyer') {
+    const cs = f.recent_commissions || [];
+    list = `<div class="section-title"><h2>Comisiones</h2></div>` + (cs.length ? cs.map(c=>`<div class="order-item"><div style="flex:1"><strong>${esc(c.service_name||'Servicio')}</strong><div class="meta">${esc(c.case_code||'')} · ${esc(c.status)}</div></div><div class="mono" style="font-weight:700">${usd(c.lawyer_amount)}</div></div>`).join('') : `<div class="empty">Sin comisiones todavía.</div>`);
+  } else {
+    const cs = f.recent_commissions || [];
+    list = `<div class="section-title"><h2>Comisiones recientes</h2></div>` + (cs.length ? cs.map(c=>`<div class="order-item"><div style="flex:1"><strong>${esc(c.service_name||'Servicio')}</strong><div class="meta">${esc(c.lawyer_name||'')} · ${esc(c.status)}</div></div><div class="mono" style="font-weight:700">${usd(c.platform_amount)}</div></div>`).join('') : `<div class="empty">Sin comisiones.</div>`);
+  }
+  return `<div class="section-title"><h2>Pagos y saldos</h2></div>${balanceCards()}${list}`;
+}
+
+function profileView(){
+  const m = S.me?.membership || {};
+  const k = S.me?.kyc || {};
+  const u = S.user;
+  return `<div class="section-title"><h2>Mi perfil</h2></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><div><strong>${esc(u.full_name||'')}</strong><div class="meta">${esc(u.email||'')}</div></div><span class="pill">${esc(u.role)}</span></div>
+      <div class="meta" style="margin-top:10px">Plan: <b style="color:var(--gold)">${esc(m.plan_name||u.plan_code||'Bronce')}</b> · Membresía: ${m.active?'activa':'sin pago activo'}<br>KYC: ${esc(k.kyc_status||u.kyc_status||'NO_INICIADO')}<br>${u.role==='lawyer'?`ID de abogado: <b style="color:var(--gold)">${esc(u.lawyer_public_id||'—')}</b>`:''}</div>
+    </div>
+    <div class="stack" style="margin-top:12px">
+      <a class="btn ghost" style="text-align:center;text-decoration:none" href="/verificacion.html">🪪 Verificación KYC</a>
+      ${u.role==='client'?`<button class="btn ghost" onclick="setPreferredLawyer()">⚖️ Cambiar abogado preferido</button>`:''}
+      <a class="btn ghost" style="text-align:center;text-decoration:none" href="/politicas.html">📜 Políticas y términos</a>
+      <a class="btn ghost" style="text-align:center;text-decoration:none" href="/dashboard-${u.role}.html">🖥️ Abrir panel completo</a>
+      <button class="btn ghost" onclick="showNotifications()">🔔 Ver notificaciones</button>
+      <button class="btn danger" onclick="API.logout()">Cerrar sesión</button>
+    </div>`;
+}
+
+function render(){
+  document.getElementById('view').innerHTML = S.tab==='home'?homeView():S.tab==='cases'?casesView():S.tab==='docs'?docsView():S.tab==='pay'?payView():profileView();
+  renderNav();
+  bindCountdowns();
+}
+
+function bindCountdowns(){
+  document.querySelectorAll('[data-exp]').forEach(el=>{
+    const exp = new Date(el.dataset.exp).getTime();
+    const mins = Math.max(0, Math.floor((exp-Date.now())/60000));
+    el.textContent = '⏳ ' + (mins>60 ? Math.floor(mins/60)+'h '+(mins%60)+'m' : mins+'m');
+  });
+}
+
+window.acceptPre = async (id) => {
+  if(!confirm('¿Aceptar este caso? Tendrás acceso al expediente y al cliente.')) return;
+  try { await api(`/lawyer/preacceptances/${Number(id)}/accept`,{method:'POST'}); toast('Caso aceptado'); await loadAll(); }
+  catch(e){ alert(e.message); }
+};
+window.rejectPre = async (id) => {
+  const reason = prompt('Motivo del rechazo:'); if(!reason) return;
+  try { await api(`/lawyer/preacceptances/${Number(id)}/reject`,{method:'POST',body:{reason}}); toast('Caso rechazado'); await loadAll(); }
+  catch(e){ alert(e.message); }
+};
+
+function caseTypeOptions(){
+  return Object.entries(TYPE_LABELS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+}
+function serviceTypeOptions(){
+  return `<option value="CONSULTA">Consulta / asesoría</option><option value="TRAMITE">Trámite / escrito</option><option value="PRESENCIAL">Presencial</option><option value="LITIGIO">Litigio / alta cuantía</option><option value="URGENCIA">Urgencia</option><option value="OTRO">Otro</option>`;
+}
+
+window.openCaseSheet = () => {
+  const pref = S.me?.preferred_lawyer?.lawyer_public_id || '';
+  openSheet(`<button class="close-x" onclick="closeSheet()">×</button><h2>Abrir nuevo caso</h2>
+    <p class="meta" style="margin:0 0 8px">Cuéntanos brevemente qué necesitas. No compartas contraseñas ni datos bancarios.</p>
+    <form onsubmit="submitCase(event)">
+      <label class="f">Título</label><input class="f" id="ncTitle" required minlength="4" maxlength="200" placeholder="Ej: Citación CICPC" />
+      <label class="f">Tipo de caso</label><select class="f" id="ncType">${caseTypeOptions()}</select>
+      <label class="f">Descripción</label><textarea class="f" id="ncDescription" maxlength="5000" placeholder="Describe tu situación..."></textarea>
+      <label class="f">ID de abogado (opcional)</label><input class="f" id="ncRef" maxlength="40" placeholder="ABG-XXXXXXXX" value="${esc(pref)}" />
+      <button class="btn" style="margin-top:14px" type="submit">Enviar caso</button>
+    </form>`);
+};
+
+window.submitCase = async (e) => {
+  e.preventDefault();
+  const body = { title:document.getElementById('ncTitle').value.trim(), case_type:document.getElementById('ncType').value, description:document.getElementById('ncDescription').value.trim() };
+  const ref = document.getElementById('ncRef').value.trim(); if(ref) body.referral_code = ref;
+  try {
+    const r = await api('/cases',{method:'POST',body});
+    closeSheet(); toast('Caso creado: ' + (r.case?.case_code||''));
+    await loadAll(); go('cases');
+  } catch(err){ alert(err.message + (err.code === 'KYC_REQUIRED' ? '\nCompleta tu KYC en Verificación.' : '')); }
+};
+
+window.openServiceSheet = () => {
+  openSheet(`<button class="close-x" onclick="closeSheet()">×</button><h2>Enviar servicio al administrador</h2>
+    <p class="meta" style="margin:0 0 8px">El administrador revisa el precio base y aprueba el precio final. Tú recibes tu precio base completo.</p>
+    <form onsubmit="submitService(event)">
+      <label class="f">Nombre del servicio</label><input class="f" id="svName" required minlength="3" maxlength="150" placeholder="Ej: Consulta legal" />
+      <label class="f">Tipo de servicio</label><select class="f" id="svType">${serviceTypeOptions()}</select>
+      <label class="f">Precio base que quieres recibir (USD)</label><input class="f" id="svBase" type="number" min="0.01" step="0.01" required placeholder="60.00" />
+      <label class="f">Descripción</label><textarea class="f" id="svDesc" maxlength="500" placeholder="Qué incluye el servicio"></textarea>
+      <button class="btn" style="margin-top:14px" type="submit">Enviar a aprobación</button>
+    </form>`);
+};
+window.submitService = async (e) => {
+  e.preventDefault();
+  try {
+    await api('/lawyer/services',{method:'POST',body:{name:document.getElementById('svName').value.trim(),service_type:document.getElementById('svType').value,base_price_usd:Number(document.getElementById('svBase').value),description:document.getElementById('svDesc').value.trim()}});
+    closeSheet(); toast('Servicio enviado a aprobación'); await loadAll();
+  } catch(err){ alert(err.message); }
+};
+
+window.setPreferredLawyer = async () => {
+  const current = S.me?.preferred_lawyer?.lawyer_public_id || '';
+  const code = prompt('ID de tu abogado (ej: ABG-XXXXXXXX). Déjalo vacío para quitarlo:', current);
+  if (code === null) return;
+  try {
+    await api(`/platform/me/preferred-lawyer`,{method:'PUT',body:{public_id:code.trim()?code.trim().toUpperCase():null}});
+    toast(code.trim()?'Abogado preferido guardado':'Abogado preferido eliminado'); await loadAll();
+  } catch(e){ alert(e.message); }
+};
+
+window.showNotifications = () => {
+  const ns = (S.me?.notifications||[]);
+  openSheet(`<button class="close-x" onclick="closeSheet()">×</button><h2>Notificaciones</h2>
+    ${ns.length ? ns.map(n=>`<div class="order-item"><div style="flex:1"><strong>${esc(n.title)}</strong><div class="meta">${esc(n.body||'')} · ${esc(dt(n.created_at))}</div></div>${n.is_read?'':'<span class="pill warn">Nueva</span>'}</div>`).join('') : '<div class="empty">Sin notificaciones.</div>'}
+    <button class="btn ghost" onclick="markAllRead()">Marcar todas como leídas</button>`);
+};
+window.markAllRead = async () => {
+  try { await api('/platform/notifications/read-all',{method:'POST'}); S.me.notifications.forEach(n=>n.is_read=1); S.me.unread_notifications=0; toast('Listo'); await loadAll(); closeSheet(); } catch(e){ alert(e.message); }
+};
+document.getElementById('notifBtn').onclick = showNotifications;
+document.getElementById('sheet').addEventListener('click', e => { if(e.target.id==='sheet') closeSheet(); });
+
+(async function init(){
+  const token = API.getToken();
+  let user = API.getUser();
+  if(!token || !user){ location.href='/login.html'; return; }
+  try {
+    const prof = await api('/users/me');
+    user = prof.user; API.saveSession(token, user); S.user = user;
+    const hash = location.hash.replace('#','');
+    if(['home','cases','docs','pay','profile'].includes(hash)) S.tab = hash;
+    await loadAll();
+    setInterval(()=>{ bindCountdowns(); }, 30000);
+    setInterval(()=>{ if(S.tab==='home' && S.user.role==='lawyer') loadAll().catch(()=>{}); }, 60000);
+  } catch(e) {
+    if(e.status !== 401) document.getElementById('view').innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`;
+  }
+})();
+</script>
+</body>
+</html>

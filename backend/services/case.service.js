@@ -246,6 +246,7 @@ async function deleteCase(caseId, adminId) {
     documents = docs;
 
     // Orden explícito por claves foráneas.
+    await conn.execute(`DELETE FROM lawyer_payouts WHERE case_id = ?`, [id]);
     await conn.execute(`DELETE FROM lawyer_commissions WHERE case_id = ?`, [id]);
     await conn.execute(`DELETE FROM payment_orders WHERE case_id = ?`, [id]);
     await conn.execute(

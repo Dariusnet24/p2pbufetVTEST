@@ -77,6 +77,13 @@ async function upload(req, res, next) {
   }
 }
 
+async function listMine(req, res, next) {
+  try {
+    const documents = await docSvc.listAccessibleDocuments(req.user);
+    return res.json({ success: true, documents });
+  } catch (err) { return next(err); }
+}
+
 async function listByCase(req, res, next) {
   try {
     const documents = await docSvc.listDocumentsForCase(
@@ -169,4 +176,4 @@ async function move(req, res, next) {
   }
 }
 
-module.exports = { upload, listByCase, metadata, download, remove, move };
+module.exports = { upload, listMine, listByCase, metadata, download, remove, move };

@@ -117,6 +117,7 @@
     .user-dropdown__item.danger { color: var(--danger); }
     .user-dropdown__divider { height: 1px; background: var(--border); margin: 0.25rem 0; }
   </style>
+  <link rel="manifest" href="/manifest.webmanifest" />
 </head>
 <body>
 
@@ -156,6 +157,8 @@
     <p>// Tus casos, tu tabulador y lo que debes a la página</p>
   </div>
 
+  <section id="preacceptArea"></section>
+
   <section id="financeArea"><div class="loading">Cargando balance...</div></section>
 
   <div class="page-header" style="margin-top:2rem;">
@@ -169,10 +172,11 @@
 </main>
 
 <script src="/js/bufete-api.js"></script>
+<script src="/js/pwa.js"></script>
 <script>
 const API_BASE = window.BufeteAPI.API_BASE;
 
-const state = { user: null, cases: [], finance: null };
+const state = { user: null, cases: [], finance: null, preaccepts: [], platform: null };
 
 function getToken() { return window.BufeteAPI.getToken(); }
 function getUser() { return window.BufeteAPI.getUser(); }
@@ -215,7 +219,7 @@ function renderFinance() {
 
     <div style="margin-top:1.5rem;">
       <h2 style="font-size:1.05rem;margin-bottom:.6rem;">📋 Mi tabulador de servicios</h2>
-      <p style="font-size:.8rem;color:var(--text-muted);margin:0 0 .7rem;">Estos son los servicios que el administrador creó para ti. Al generar un cobro eliges uno; si falta alguno, pídele al administrador que lo agregue.</p>
+      <p style="font-size:.8rem;color:var(--text-muted);margin:0 0 .7rem;">Estos son los servicios que el administrador aprobó para ti. Al generar un cobro eliges uno; si falta alguno, envíalo a aprobación desde la app o pídeselo al administrador. <a href="/app.html#home" style="color:var(--plasma);font-weight:600;">➕ Enviar servicio</a></p>
       <div style="overflow-x:auto;"><table class="fin-table">
         <thead><tr><th>Servicio</th><th>Precio al cliente</th><th>Tú recibes</th><th>Página</th></tr></thead>
         <tbody>${services.length ? services.map(s => `<tr>
@@ -252,6 +256,63 @@ async function loadFinance() {
     document.getElementById('financeArea').innerHTML = `<div class="empty-state">⚠ ${esc(e.message)}</div>`;
   }
 }
+
+function renderPreacceptances() {
+  const el = document.getElementById('preacceptArea');
+  const pending = (state.preaccepts || []).filter(p => p.status === 'PENDIENTE');
+  if (!pending.length && !state.preaccepts?.length) {
+    el.innerHTML = `<div class="card" style="margin-top:1.25rem;"><h2 style="margin-top:0;font-size:1rem;">📥 Pre-aceptaciones</h2><p style="color:var(--text-muted);font-size:.82rem;margin:0;">No tienes solicitudes pendientes. El administrador o un cliente con tu ID puede enviarte un caso; verás solo un resumen y tendrás 24–72 h para aceptar.</p></div>`;
+    return;
+  }
+  const cards = (state.preaccepts || []).slice(0, 10).map(p => {
+    const s = p.summary || {};
+    const mins = Math.max(0, Math.floor((new Date(p.expires_at).getTime() - Date.now()) / 60000));
+    return `<div class="card" style="border-left:4px solid ${p.status==='PENDIENTE'?'var(--amber)':'var(--border)'};">
+      <div style="display:flex;justify-content:space-between;gap:.5rem;align-items:center;">
+        <span class="mono" style="font-size:.7rem;color:var(--plasma);font-weight:700;">${esc(p.case_code)}</span>
+        <span class="badge ${p.status==='PENDIENTE'?'badge-warn':p.status==='ACEPTADO'?'badge-ok':'badge-info'}">${esc(p.status)}</span>
+      </div>
+      <h3 style="margin:.5rem 0 .3rem;">${esc(s.title || s.case_type || 'Caso')}</h3>
+      <p style="color:var(--text-muted);font-size:.82rem;margin:0;">${esc(s.description || 'Sin descripción')}</p>
+      <div class="mono" style="font-size:.68rem;color:var(--text-muted);margin-top:.6rem;">Tipo: ${esc(s.case_type || '')} · Prioridad: ${esc(s.priority || '')} · Docs: ${Number(s.documents_count || 0)}</div>
+      ${p.status==='PENDIENTE' ? `<div class="mono" style="font-size:.7rem;color:var(--amber);margin-top:.4rem;">⏳ Tiempo restante: ${mins>60?Math.floor(mins/60)+'h '+(mins%60)+'m':mins+'m'} · Vence ${esc(new Date(p.expires_at).toLocaleString('es-VE'))}</div>
+        <div style="display:flex;gap:.5rem;margin-top:.75rem;"><button class="btn btn-primary" onclick="acceptPre(${Number(p.id)})">Aceptar</button><button class="btn btn-ghost" onclick="rejectPre(${Number(p.id)})">Rechazar</button></div>` : ''}
+      ${p.reason ? `<div class="mono" style="font-size:.68rem;color:var(--text-muted);margin-top:.4rem;">Motivo: ${esc(p.reason)}</div>` : ''}
+    </div>`;
+  }).join('');
+  el.innerHTML = `<div class="page-header" style="margin-top:2rem;"><h1 style="font-size:1.35rem;">📥 Pre-aceptaciones</h1><p>// Revisa el resumen antes de aceptar. No verás datos del cliente hasta aceptar.</p></div>${cards}`;
+}
+
+async function loadPlatform() {
+  try {
+    state.platform = await apiFetch('/platform/me');
+    const st = state.platform.kyc?.kyc_status || 'NO_INICIADO';
+    if (st !== 'APROBADO') {
+      const el = document.getElementById('preacceptArea');
+      el.insertAdjacentHTML('afterbegin', `<div class="card" style="margin-top:1rem;border-left:4px solid var(--amber);"><b>Verificación KYC: ${esc(st)}</b><p style="margin:.35rem 0 0;color:var(--text-muted);font-size:.82rem;">Completa tu KYC para poder recibir casos y publicar servicios. <a href="/verificacion.html" style="color:var(--plasma);">Completar KYC →</a></p></div>`);
+    }
+  } catch (e) { /* noop */ }
+}
+
+async function loadPreacceptances() {
+  try {
+    const data = await apiFetch('/lawyer/preacceptances');
+    state.preaccepts = data.preacceptances || [];
+    renderPreacceptances();
+  } catch (e) {
+    document.getElementById('preacceptArea').innerHTML = `<div class="empty-state">⚠ ${esc(e.message)}</div>`;
+  }
+}
+
+window.acceptPre = async (id) => {
+  if (!confirm('¿Aceptar el caso? Obtendrás acceso al cliente y a los documentos.')) return;
+  try { await apiFetch(`/lawyer/preacceptances/${Number(id)}/accept`, { method: 'POST' }); alert('✅ Caso aceptado'); await loadPreacceptances(); await loadCases(); } catch (e) { alert(e.message); }
+};
+window.rejectPre = async (id) => {
+  const reason = prompt('Motivo del rechazo:');
+  if (!reason) return;
+  try { await apiFetch(`/lawyer/preacceptances/${Number(id)}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }); alert('Caso devuelto a la cola'); await loadPreacceptances(); } catch (e) { alert(e.message); }
+};
 
 function renderCases() {
   const c = document.getElementById('caseList');
@@ -339,6 +400,8 @@ document.addEventListener('click', () => {
     avatarEl.textContent = (user.full_name || user.email || '?').charAt(0).toUpperCase();
   }
 
+  loadPlatform();
+  loadPreacceptances();
   loadFinance();
   loadCases();
 })();
