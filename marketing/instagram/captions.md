@@ -29,7 +29,7 @@ Instagram permite hasta 30 caracteres. Recomiendo un nombre corto, fácil de dic
 ### Campaña · No solo casos cripto (logo + piezas 09/10/11)
 **¿Pensabas que GD Legal Corp solo ve casos cripto?**
 
-También atendemos consultas de **casos penales, mercantiles, civiles, laborales, familiares y bancarios**. Si tu caso no es de P2P o cripto, también puedes escribirnos.
+También aceptamos consultas de **casos penales, mercantiles, civiles, laborales, familiares y bancarios**. Si tu caso no es de P2P o cripto, también puedes escribirnos.
 
 Abogados verificados, confidencialidad y un proceso claro desde el primer contacto.
 
